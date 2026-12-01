@@ -4,3 +4,8 @@ data/
 test_bed/results/tail_sweep/models/
 test_bed/results/*/logs/
 test_bed/results/*/runner.log
+# t0 comparison: large per-window arrays and job claims (regenerable)
+test_bed/results/t0_report/emb/
+test_bed/results/t0_report/claims/
+test_bed/results/t0_report/*_metrics.pt
+test_bed/results/t0_report/clim_*.pt
