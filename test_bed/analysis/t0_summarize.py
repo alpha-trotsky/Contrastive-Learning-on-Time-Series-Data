@@ -144,10 +144,75 @@ def main():
             for k, v in pr[test].items():
                 if v:
                     lines.append(f"| {data} | {test} | {k} | {v['R2_log_size']:+.3f} | {v['size_spearman']:.3f} |")
+    lines += tail_section(summary)
+    lines += knot_section(summary)
     (OUT / 'tables.md').write_text('\n'.join(lines) + '\n')
     json.dump(summary, open(OUT / 'summary.json', 'w'), indent=1, default=float)
     figures(summary)
     print((OUT / 'tables.md').read_text())
+
+
+def tail_section(summary):
+    f = OUT / 't0tail_selection.json'
+    if not f.exists():
+        return []
+    sel = json.load(open(f))
+    summary['tail_selection'] = sel
+    out = ['\n### Power-law tail fix (variant chosen on bank-period validation; % change vs t0 as shipped, 95% block-bootstrap CI)\n',
+           '| data | ctx | chosen | test set | CRPS | pinball q0.999 | exceedance log loss p=10⁻² | p=10⁻³ |', '|---|---|---|---|---|---|---|---|']
+    for key, r in sel.items():
+        data, c = key.rsplit('_c', 1)
+        for t, ev in r['test'].items():
+            pv = ev['paired_vs_shipped']
+            cell = lambda k: '0 (unchanged)' if pv is None else f"{pv[k][0]:+.1f} [{pv[k][1]:+.1f}, {pv[k][2]:+.1f}]"
+            out.append(f"| {data} | {c} | {r['choice']} | {t} | {cell('crps')} | {cell('pinball_0.999')} | "
+                       f"{cell('logloss_0.01')} | {cell('logloss_0.001')} |")
+    # fitted shapes
+    out += ['\nFitted GPD shape xi of the upper tail (all fit windows; xi > 0 is a power law with tail index 1/xi):\n',
+            '| data | ctx | gpd99 | gpd95 | gpd90 |', '|---|---|---|---|---|']
+    for data in ('btc', 'rain', 'flow'):
+        for c in (64, 1024):
+            g = OUT / f't0tail_{data}_c{c}.json'
+            if g.exists():
+                pr = json.load(open(g))['params']
+                out.append(f'| {data} | {c} | ' + ' | '.join(f"{pr[v]['upper']['xi']:.2f}" if pr[v]['upper']['ok'] else '—'
+                                                          for v in ('gpd99', 'gpd95', 'gpd90')) + ' |')
+    return out
+
+
+def knot_section(summary):
+    """How often the outcome exceeds t0's q0.95 / q0.99 knots, by size of the past (nominal 5% / 1%)."""
+    from analysis.t0_data import long_context, prepare
+    out = ['\n### Calibration of t0\'s upper knots by size of the past (share of outcomes above q0.95 / q0.99; nominal 5% / 1%)\n',
+           '| data | ctx | ' + ' | '.join(['dry past', 'small past', 'mid past', 'large past']) + ' |', '|---|---|---|---|---|---|']
+    res = {}
+    for name in ('btc', 'rain', 'flow', 'rain_fresh'):
+        if not (OUT / f't0_{name}_c64_quantiles.npz').exists():
+            continue
+        dd = prepare(name)
+        pm = (long_context(dd, dd['f_test'], dd['P']) ** 2).mean(1)
+        y = dd['v_test'].numpy()
+        pos = pm[pm > 0]
+        t1, t2 = np.quantile(pos, [1 / 3, 2 / 3])
+        groups = [('dry', pm == 0), ('small', (pm > 0) & (pm <= t1)), ('mid', (pm > t1) & (pm <= t2)), ('large', pm > t2)]
+        for c in (64, 1024):
+            f = OUT / f't0_{name}_c{c}_quantiles.npz'
+            if not f.exists():
+                continue
+            z = np.load(f)
+            lv, q = z['levels'], z['q']
+            j99, j95 = int(np.argmin(abs(lv - 0.99))), int(np.argmin(abs(lv - 0.95)))
+            cells, rr = [], {}
+            for g, m in groups:
+                if m.sum() == 0:
+                    cells.append('—'); continue
+                e95, e99 = (y[m] > q[m][..., j95]).mean(), (y[m] > q[m][..., j99]).mean()
+                rr[g] = {'n': int(m.sum()), 'above_q95': float(e95), 'above_q99': float(e99)}
+                cells.append(f'{100 * e95:.1f}% / {100 * e99:.2f}% (n={int(m.sum())})')
+            res[f'{name}_c{c}'] = rr
+            out.append(f'| {name} | {c} | ' + ' | '.join(cells) + ' |')
+    summary['knots'] = res
+    return out
 
 
 def best_bank(summary, data):
@@ -186,8 +251,10 @@ def figures(summary):
             y = [b['forecast'] for b in bins]
             allv += x + y
             ax.plot(x, y, '-o', color=col, lw=2, ms=4, label=lab)
-        lo, hi = min(v for v in allv if v > 0), max(allv)
+        real = [b['realised'] for _, bins, _ in series if bins for b in bins]
+        lo, hi = min(real) / 3, max(allv) * 1.5
         ax.plot([lo, hi], [lo, hi], color='#bdbdbd', lw=1, ls='--', zorder=0)
+        ax.set_ylim(lo, hi)
         ax.set_xscale('log'); ax.set_yscale('log')
         ax.set_title(TITLE[data].split(' (')[0].replace(', post-release', '\npost-release'), fontsize=9, color='#191919')
         ax.set_xlabel('realised future mean square')
@@ -218,6 +285,40 @@ def figures(summary):
     fig.tight_layout()
     fig.savefig(DOCS / 't0_crps_by_step.png', dpi=200)
     plt.close(fig)
+    # 3. tail fix: % change vs shipped with 95% CIs, minimal fix (gpd99) and the validated choice
+    sel = summary.get('tail_selection')
+    if sel:
+        rows = []
+        for key, r in sel.items():
+            data, c = key.rsplit('_c', 1)
+            tr = json.load(open(OUT / f't0tail_{data}_c{c}.json'))
+            for t, ev in tr['eval'].items():
+                short = {'btc': 'BTC', 'rain': 'Jena rain', 'flow': 'Peachtree flow', 'rain_fresh': 'Jena rain, Oct-Nov 2026'}[t]
+                rows.append((f"{short} · ctx {c}",
+                             ev['paired_vs_shipped']['gpd99'], ev['paired_vs_shipped'].get(r['choice']), r['choice']))
+        mets = [('pinball_0.999', 'pinball loss at q0.999'), ('logloss_0.001', 'log loss of the p = 10⁻³ event')]
+        fig, axs = plt.subplots(1, 2, figsize=(9.5, 0.42 * len(rows) + 1.2), sharey=True)
+        yy = np.arange(len(rows))[::-1]
+        for ax, (k, lab) in zip(axs, mets):
+            for off, idx, col, name in ((0.15, 1, C['t0_64'], 'power-law tail beyond q0.99 (gpd99)'),
+                                        (-0.15, 2, C['t0_1024'], 'tail chosen on bank-period validation')):
+                for yi, row in zip(yy, rows):
+                    pv = row[idx]
+                    if pv is None:                    # validation kept t0 as shipped
+                        ax.plot([0], [yi + off], 'o', mfc='white', mec=col, ms=5)
+                        continue
+                    m, lo, hi = pv[k]
+                    ax.plot([lo, hi], [yi + off, yi + off], color=col, lw=2, solid_capstyle='round')
+                    ax.plot([m], [yi + off], 'o', color=col, ms=5, label=name if yi == yy[0] else None)
+            ax.axvline(0, color='#8c8c8c', lw=1)
+            ax.set_xlabel(f'{lab}\n% change vs t0 as shipped (< 0 is better)')
+            ax.set_xlim(-70, 120)
+        axs[0].set_yticks(yy)
+        axs[0].set_yticklabels([f"{r[0]} → {r[3]}" for r in rows], fontsize=8)
+        axs[0].legend(frameon=False, fontsize=8, loc='lower left', bbox_to_anchor=(0, 1.0), ncol=2)
+        fig.tight_layout()
+        fig.savefig(DOCS / 't0_tailfix.png', dpi=200)
+        plt.close(fig)
 
 
 if __name__ == '__main__':
