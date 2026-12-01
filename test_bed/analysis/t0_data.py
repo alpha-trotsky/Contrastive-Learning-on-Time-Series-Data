@@ -105,6 +105,9 @@ def prepare(name):
         sel = _even(len(f_test), N_TEST)
         out.update(u_test=d['u_test'][sel], v_test=d['v_test'][sel], f_test=f_test[sel],
                    t_test=d['t_test'][sel].numpy(), range_test=d['range_test'])
+        f_bk = np.searchsorted(time, d['t_bank'].numpy())
+        sel_bk = _even(len(f_bk), N_TEST)                             # windows for fitting tail corrections
+        out.update(f_fit=f_bk[sel_bk], v_fit=d['v_bank'][sel_bk])
         f_tr = np.searchsorted(time, d['t_train'].numpy())
         sel_tr = _even(len(f_tr), N_HYB)
         out.update(hyb_idx=torch.as_tensor(sel_tr), f_hyb=f_tr[sel_tr])
