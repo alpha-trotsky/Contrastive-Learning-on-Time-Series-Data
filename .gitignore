@@ -9,3 +9,4 @@ test_bed/results/t0_report/emb/
 test_bed/results/t0_report/claims/
 test_bed/results/t0_report/*_metrics.pt
 test_bed/results/t0_report/clim_*.pt
+test_bed/results/t0_report/*_quantiles.npz
