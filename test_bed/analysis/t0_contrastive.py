@@ -35,7 +35,7 @@ from analysis.t0_zero_shot import climatology
 
 def features(kind, data, split, ctx, dd, idx=None):
     if kind == 'raw':
-        u = dd['u_train'] if split == 'hyb' else dd['u_test']
+        u = dd['u_train'] if split in ('hyb', 'full') else dd['u_test']
         return (u[idx] if idx is not None else u).float()
     z = torch.load(OUT / 'emb' / f'{data}_{split}_c{ctx}.pt')
     e = z['emb'].float()
@@ -84,6 +84,7 @@ def main():
     else:
         u_tr = features('raw', a.data, 'full', a.ctx, dd)
     n_train = u_tr.shape[0]
+    assert n_train == v_tr.shape[0], (n_train, v_tr.shape)
 
     torch.manual_seed(a.seed)
     cfg = yaml.safe_load(open('config.yaml'))['model']
