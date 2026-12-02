@@ -33,7 +33,9 @@ All numbers regenerate with the commands at the end.
 5. **As a frozen encoder, t0's embedding carries almost no information about the size of
    the future** — exactly as the note's bottleneck argument predicts for a model that
    standardizes its input. Appending t0's two scaler numbers (location, log scale) restores it.
-   *(Hybrid section to be completed: runs still in progress.)*
+   Plugged into the contrastive forecaster, the frozen embedding does not help: it never beats
+   a raw-past encoder trained on the same windows (except a tie on rain), and it is far below t0's own forecasts. t0's
+   skill sits in its decoder and quantile head, not in a reusable embedding of the past.
 
 ---
 
@@ -204,8 +206,6 @@ Reading:
 
 ## 5. t0 as a frozen past encoder (Connection 2)
 
-*In progress — to be completed when the context-1024 runs finish.*
-
 Design: the 1024-d output of t0's transformer at the last context token (the token t0 decodes
 into the next patch), frozen; (a) embedding alone, (b) embedding + t0's scaler location and
 log scale. Past encoder = MLP on these features; future encoder, score (Student-t kernel,
@@ -227,12 +227,47 @@ On BTC the embedding alone does not know how big the future will be; two numbers
 scaler fix it. This is the note's bottleneck prediction for an encoder that standardizes its
 input. On rain, where "size" is mostly *whether it rains* (a shape pattern), (a) and (b) are
 equally good and beat the raw past (R² 0.26 vs 0.20; 0.38 vs 0.30 on the post-release set).
+At context 1024 the BTC picture is the same (R² −0.02 for (a), 0.63 for (b)). On flow every
+t0 feature set beats the raw past in R² (0.73–0.84 vs 0.44), and the scale again adds a little.
+
+**Forecasts** (CRPS skill vs climatology, %, mean ± sd over two seeds; one-way Student-t
+loss + bank energy term, which beats plain KL everywhere on this 40k subset; the KL rows are in
+`tables.md`):
+
+| encoder input | BTC | rain | rain, post-release | flow |
+|---|---|---|---|---|
+| raw past (control) | **−3.1 ± 0.2** | +4.1 ± 1.2 | +8.9 ± 0.5 | **+75.5 ± 0.4** |
+| t0 embedding, ctx 64 (a) | −13.6 ± 0.1 | +4.6 ± 0.6 | **+9.1 ± 0.7** | +42.1 ± 0.5 |
+| t0 emb. + scale, ctx 64 (b) | −4.9 ± 0.0 | **+5.3 ± 0.6** | +7.5 ± 1.1 | +71.1 ± 0.4 |
+| t0 embedding, ctx 1024 (a) | −11.4 ± 0.6 | +0.0 ± 0.5 | +6.9 ± 0.4 | +45.4 ± 1.3 |
+| t0 emb. + scale, ctx 1024 (b) | −5.6 ± 0.3 | +0.5 ± 0.8 | +7.3 ± 0.5 | +64.4 ± 0.9 |
+| *t0 zero-shot, ctx 1024 (for reference)* | *+4.0* | *+4.4* | *+2.2* | *+78.7* |
+
+What this shows:
+
+- **The bottleneck prediction carries through to forecasts.** On BTC, embedding (a) has size
+  ρ 0.16 (ctx 64) and over-predicts the 1-in-100 event 2.2×; adding the two scale numbers (b)
+  brings size ρ to 0.67 (above the raw-past control's 0.63) and the 1-in-100 calibration to
+  1.00. Flow behaves the same way (ρ 0.70 → 0.94; CRPS +42 → +71).
+- **The hybrid is not a better forecaster.** On BTC and flow the best t0-feature encoder is
+  still worse than the raw-past control in CRPS. On rain (b) at context 64 is ahead of the
+  control by about one control-seed sd (+5.3 vs +4.1), and the post-release set does not confirm it. Context-1024
+  embeddings are worse than context-64 ones on rain.
+- **Every hybrid is far below t0's own forecast** on BTC and flow. The 40k-window subset
+  handicaps all hybrids, the control included (the control loses ~6.5 points of CRPS skill on
+  BTC against the same model on the full training set), so these rows compare encoders with
+  each other, not with Section 2.
+
+For a model like t0, the useful contribution of the note is therefore the diagnosis (Section 3)
+and the tail layer (Section 4), not reusing t0 as a frozen encoder.
 
 ## 6. Caveats
 
-- One seed for most rows (a second where finished); differences of a few tenths of a
-  percent in CRPS skill are within noise, and differences between rows of Section 2 are not
-  bootstrapped.
+- Two seeds for every trained model (± is their sd); differences of a few tenths of a
+  percent in CRPS skill are within noise, and differences between rows of Sections 2 and 5
+  are not bootstrapped.
+- The hybrids train on a 40k-window subset (t0 features are expensive on CPU), so they are
+  compared with a raw-past control on the same subset, not with the full-data models.
 - Rain gives t0 less information than the bank models (no humidity/pressure). Two runs that
   would settle it were not done: t0 with those as past covariates, and a bank model on past
   rain only.
