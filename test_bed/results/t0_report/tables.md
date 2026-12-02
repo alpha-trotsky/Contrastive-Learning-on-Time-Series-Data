@@ -20,8 +20,8 @@ Test windows: 5000 (2023-10-21 .. 2024-12-31); exceedances in the test set: 236 
 | model | CRPS skill vs clim. (%, ↑) | 16-step energy vs clim. (%, ↓) | size ρ (↑) | size ratio (1 = right) | tail calib. p=10⁻² (1 = right) | tail calib. p=10⁻³ |
 |---|---|---|---|---|---|---|
 | raw past (control), KL | -22.5 | +24.5 | 0.64 | 1.35 | 2.35 | 2.64 |
-| t0 embedding, ctx 64 (a), KL | — | — | — | — | — | — |
-| t0 emb. + scale, ctx 64 (b), KL | — | — | — | — | — | — |
+| t0 embedding, ctx 64 (a), KL | -44.7 | +47.2 | 0.16 | 2.12 | 4.17 | 4.48 |
+| t0 emb. + scale, ctx 64 (b), KL | -22.5 | +23.9 | 0.67 | 1.24 | 1.93 | 2.14 |
 | t0 embedding, ctx 1024 (a), KL | — | — | — | — | — | — |
 | t0 emb. + scale, ctx 1024 (b), KL | — | — | — | — | — | — |
 | raw past (control), KL + bank energy | -3.3 | +4.1 | 0.63 | 0.96 | 1.12 | 0.75 |
@@ -52,12 +52,12 @@ Test windows: 5000 (2021-08-02 .. 2026-01-01); exceedances in the test set: 766 
 |---|---|---|---|---|---|---|
 | raw past (control), KL | -7.2 | +7.7 | 0.26 | 0.62 | 0.80 | 0.58 |
 | t0 embedding, ctx 64 (a), KL | -13.1 | +13.0 | 0.09 | 0.76 | 1.05 | 0.76 |
-| t0 emb. + scale, ctx 64 (b), KL | — | — | — | — | — | — |
+| t0 emb. + scale, ctx 64 (b), KL | -17.8 | +14.8 | 0.04 | 0.89 | 1.14 | 1.01 |
 | t0 embedding, ctx 1024 (a), KL | — | — | — | — | — | — |
 | t0 emb. + scale, ctx 1024 (b), KL | — | — | — | — | — | — |
 | raw past (control), KL + bank energy | +4.9 | -4.0 | 0.26 | 0.39 | 0.64 | 0.37 |
-| t0 embedding, ctx 64 (a), KL + bank energy | — | — | — | — | — | — |
-| t0 emb. + scale, ctx 64 (b), KL + bank energy | — | — | — | — | — | — |
+| t0 embedding, ctx 64 (a), KL + bank energy | +4.2 | -3.7 | 0.16 | 0.47 | 0.79 | 0.43 |
+| t0 emb. + scale, ctx 64 (b), KL + bank energy | +5.7 | -4.6 | 0.12 | 0.75 | 0.99 | 0.80 |
 | t0 embedding, ctx 1024 (a), KL + bank energy | — | — | — | — | — | — |
 | t0 emb. + scale, ctx 1024 (b), KL + bank energy | — | — | — | — | — | — |
 
@@ -114,12 +114,12 @@ Test windows: 2209 (2026-10-01 .. 2026-12-01); exceedances in the test set: 248 
 |---|---|---|---|---|---|---|
 | raw past (control), KL | -3.4 | +4.4 | 0.26 | 0.80 | 0.71 | 0.48 |
 | t0 embedding, ctx 64 (a), KL | -9.7 | +8.2 | 0.16 | 2.08 | 1.34 | 1.26 |
-| t0 emb. + scale, ctx 64 (b), KL | — | — | — | — | — | — |
+| t0 emb. + scale, ctx 64 (b), KL | -16.6 | +12.9 | 0.15 | 2.66 | 1.57 | 1.88 |
 | t0 embedding, ctx 1024 (a), KL | — | — | — | — | — | — |
 | t0 emb. + scale, ctx 1024 (b), KL | — | — | — | — | — | — |
 | raw past (control), KL + bank energy | +8.6 | -8.5 | 0.28 | 0.66 | 0.60 | 0.42 |
-| t0 embedding, ctx 64 (a), KL + bank energy | — | — | — | — | — | — |
-| t0 emb. + scale, ctx 64 (b), KL + bank energy | — | — | — | — | — | — |
+| t0 embedding, ctx 64 (a), KL + bank energy | +8.6 | -8.1 | 0.17 | 1.50 | 1.07 | 0.99 |
+| t0 emb. + scale, ctx 64 (b), KL + bank energy | +6.7 | -5.9 | 0.07 | 1.96 | 1.04 | 1.55 |
 | t0 embedding, ctx 1024 (a), KL + bank energy | — | — | — | — | — | — |
 | t0 emb. + scale, ctx 1024 (b), KL + bank energy | — | — | — | — | — | — |
 
