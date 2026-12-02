@@ -83,19 +83,19 @@ climatology, against −4.9% in the note's results.
 
 ## 2. Headline comparison
 
-CRPS skill vs climatology (%, higher is better; seed 0):
+CRPS skill vs climatology (%, higher is better; bank models: mean of two seeds, sd ≤ 1.5):
 
 | model | BTC | rain | flow | rain, post-release |
 |---|---|---|---|---|
 | t0-gamma zero-shot, context 64 | +1.3 | −10.9 | +78.2 | −12.9 |
 | **t0-gamma zero-shot, context 1024** | **+4.0** | +4.4 | **+78.7** | +2.2 |
-| contrastive MLP, Student-t, one-way | +3.4 | +8.4 | +73.3 | +13.3 |
-| contrastive MLP, Student-t, one-way + bank energy | +3.5 | +8.2 | +75.6 | +11.8 |
-| contrastive MLP, L², joint | +4.1 | **+9.8** | +76.0 | **+16.3** |
-| contrastive linear, log-quadratic, one-way | **+4.2** | +9.7 | +47.3 | +14.6 |
+| contrastive MLP, Student-t, one-way | +3.5 | +8.1 | +73.7 | +12.3 |
+| contrastive MLP, Student-t, one-way + bank energy | +3.4 | +8.7 | +75.5 | +11.6 |
+| contrastive MLP, L², joint | +4.0 | **+10.1** | +75.7 | **+15.9** |
+| contrastive linear, log-quadratic, one-way | **+4.2** | +9.7 | +46.6 | +14.5 |
 
 Energy score vs climatology (%, lower is better; t0 via the Schaake copula): t0 at context 1024
-gets −3.6 (BTC), +4.3 (rain), −74.6 (flow); the best bank models get −4.0, −9.0, −72.5.
+gets −3.6 (BTC), +4.3 (rain), −74.6 (flow); the best bank models get −4.0, −9.4, −72.2.
 
 Reading:
 - **Context matters enormously for t0.** Its patch size is 32, so a 64-step past is two tokens.
