@@ -61,6 +61,11 @@ scored by the energy score, reported as \% above the exact oracle.
 
 % -------------------------------------------------------------------------
 \blk{1.\ The loss and the divergence drop out (Sec.~3)}
+\lab{In short.} Every contrastive loss, under any divergence, is aiming at the same target: the log
+density ratio $\log p(v|u)/p(v)$. The variants differ only in which additive term they leave free. So when
+two losses give different forecasts, the loss is not to blame: the score family cannot represent the
+target. With flexible encoders the differences mostly disappear, and that is what the experiments show.
+
 \lab{Why.} In the Gaussian/linear closed forms of BST, the loss variant visibly changes the forecast.
 Question: is that intrinsic, or an artefact of rigid score families?
 
@@ -102,6 +107,12 @@ population theory.
 
 % -------------------------------------------------------------------------
 \blk{2.\ Admissibility and convergence of the bank forecast (Secs.~4.1--4.2)}
+\lab{In short.} The forecast reweights the marginal of futures by $e^{s}$. If the score grows with the
+future, as a raw inner product does, and futures are heavy-tailed, these weights cannot be normalised:
+the model does not exist. With a finite bank, all the weight then lands on the single most extreme future,
+and a bigger bank makes it worse. Bounding the score fixes this, so the tail condition in Stuart--Wolf's
+non-compact theorem is genuinely needed.
+
 \lab{Why.} Stuart--Wolf's non-compact universality needs $|s|\le B$ outside a compact set, with an
 $e^{B}$ error term, enforced by truncating the score to zero. Is that condition necessary, or a
 convenience of the proof?
@@ -129,7 +140,6 @@ from $\mu_v$ and independent of the training data.
    still possible (Prop.~4.4). Training cannot detect inadmissibility, since a batch of 256 almost never
    contains a far-tail future (Rem.~4.8).
 \end{itemize}
-Conclusion: the Stuart--Wolf tail condition is necessary, not technical.
 
 \lab{Evidence.} Fixed linear score on $t_3$ futures: the largest bank weight goes from $0.24$ to $0.95$ as
 $N$ goes from $10^2$ to $10^6$ ($\mathrm{ESS}/N\to10^{-6}$), while $L^2$ stays at $\mathrm{ESS}/N=0.79$.
@@ -139,8 +149,12 @@ scores improve and level off.
 
 % -------------------------------------------------------------------------
 \blk{3.\ Saturating scores: tail amplification and exposure by the bank (Sec.~4.3) --- main contribution}
-\lab{Why.} Bounding the score fixes collapse, yet the $\tanh$ inner product still got worse as the bank
-grew. Admissibility does not make the forecast's tail right.
+\lab{In short.} Bounding the score fixes collapse but is not enough. A bounded score that levels off along
+extreme futures (cosine, $\tanh$) gives every past the tail of the marginal, i.e.\ the tail of
+climatology, while the true conditional has a lighter tail. A finite bank hides this: the over-weighting
+of extremes shows only once the bank is about as large as the score's tail amplification $A$, so past that
+point the forecast gets worse as the bank grows, which is what we saw with $\tanh$. Scores whose tail decays
+logarithmically (Student-$t$ kernel, log-quadratic) have the right tail and fix this.
 
 \lab{Assumptions.} Futures are regularly varying with index $\nu$ (power-law tail with an angular measure
 $\Lambda$). The score has a limit along rays, $s(u,t\theta)+\beta\log t\to\ell(u,\theta)$, with
@@ -189,6 +203,13 @@ turnaround (MLP: $+0.9\%$). With linear encoders only the logarithmic scores get
 
 % -------------------------------------------------------------------------
 \blk{4.\ Embedding dimension and correlation (Sec.~4.4) --- the October direction, in progress}
+\lab{In short.} On heavy-tailed data the past tells you about the future in two ways: through correlation
+(where the future goes) and through a shared scale (how big it is). For Student-$t$ data the scale part is
+usually the larger one, even when consecutive steps are strongly correlated. The embedding has to carry
+both. Linear encoders need the full dimension to carry the size of the future, nonlinear ones only one
+extra coordinate, and scores that are odd in the future cannot use the scale at all. So far, giving the
+score access to the scale matters far more than the embedding dimension.
+
 \lab{Assumptions.} Jointly elliptical Student-$t$ $(u,v)$ with canonical correlations $\rho_i$, $k$ of
 them non-zero. AR($p$) series give $k\le p$; AR(1) gives $\rho_1=|\varphi|$.
 
@@ -232,9 +253,9 @@ well-specified on elliptical heavy tails & no & no & yes (log-quad.) & no\\
 % -------------------------------------------------------------------------
 \blk{Where to go next}
 \begin{itemize}
- \item \textbf{Experiments are rough.} Most runs are a single seed; the Gaussian-control and real-data
-       tables (BTC returns, Jena rain, stream discharge) are not yet filled in; the Sec.~4.4 sweep has the
-       dimension axis at $\varphi=0.6$ only and no nonlinear-encoder $d_z$ sweep yet.
+ \item \textbf{Experiments are rough.} Most runs are a single seed. I have not finished working on the
+       Gaussian control and the real heavy-tailed series (BTC returns, Jena rain, stream discharge), and
+       the Sec.~4.4 sweeps over embedding dimension and correlation are not finished either.
  \item \textbf{Train with the energy distance.} Sec.~3 claims divergence invariance, but only KL has been
        trained (plus the bank-energy add-on). Train the one-way loss with energy distance (BST Rem.~3.5)
        across the score families and test whether the divergences agree in the bulk and differ in the
