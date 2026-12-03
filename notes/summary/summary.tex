@@ -1,0 +1,206 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.62in,top=0.55in,bottom=0.6in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{array}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
+
+\setlist{nosep,leftmargin=1.1em,topsep=1pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.5pt}
+\pagestyle{empty}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\blk}[1]{\vspace{3pt}{\large\bfseries #1}\par\vspace{1pt}}
+\newcommand{\lab}[1]{\textbf{#1}\;}
+\newcommand{\caveat}[1]{{\color{black!65}\textit{Caveats.} #1}}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Which design choices matter in a contrastive forecaster?}\\[2pt]
+{\normalsize Progress summary, December 2026 \quad$\cdot$\quad full write-up: \texttt{notes/score\_tails/main.tex}}
+\end{center}
+\vspace{-2pt}
+
+\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{
+\textbf{Thesis.} With flexible encoders, the contrastive \emph{loss variant} and the \emph{divergence} wash
+out at the population level: they all aim at the same object. The \emph{score} does not wash out, and it
+matters specifically through its \emph{tails}, i.e.\ how it behaves on extreme futures. This decides
+whether the model exists, whether the bank forecast converges, and what tail the forecast has.}}
+
+\lab{Setting} (Baptista--Stuart--Tran, Stuart--Wolf). A score $s(u,v)$ defines the forecast
+$\nu^s(dv\,|\,u)=e^{s(u,v)}\mu_v(dv)/Z(u)$, a tilt of the marginal of futures, with
+$Z(u)=\int e^{s(u,v)}\mu_v(dv)$. The losses (one-way, reverse, two-way $=$ CLIP, joint) are divergences
+$D$ between data and model. The target is the log density ratio $\log r$, $r=p(v|u)/p(v)$. In practice
+$\mu_v$ is replaced by a \emph{bank} of $N$ held-out futures weighted by $\mathrm{softmax}_j\,s(u,v_j)$
+(self-normalised importance sampling). Scores studied: inner product $\kappa\langle f,g\rangle$
+(unbounded), normalised cosine and $\tanh$ inner product (bounded, \emph{saturating}), $L^2$
+$-\frac\kappa2|f-g|^2$ (coercive), Student-$t$ kernel $-\frac b2\log(1+\frac\kappa b|f-g|^2)$ and a
+log-quadratic family (\emph{logarithmic} tail). Forecasts are scored by energy score, as \% above the
+exact oracle.
+
+% -------------------------------------------------------------------------
+\blk{1.\ The loss and the divergence do not matter (Sec.~3)}
+\lab{Why.} In the Gaussian/linear closed forms of BST, the loss variant visibly changes the forecast.
+Question: is that intrinsic, or an artefact of rigid score families?
+
+\lab{Assumptions.}
+\begin{itemize}
+ \item (A1--A3) marginals have densities; $\mu$ and $\mu_u\otimes\mu_v$ are mutually absolutely continuous,
+       so $r$ exists and is positive; finite mutual information.
+ \item \emph{Population level only}: infinite data, exact minimisers, nothing about optimisation.
+       Scores must be \emph{admissible} ($Z(u)<\infty$), otherwise the loss is $+\infty$.
+ \item Any divergence with $D(p,q)=0\iff p=q$. The statement is about \emph{zero sets only}: it says
+       nothing about which near-miss each divergence prefers when zero is out of reach.
+ \item Thm~3.4 is narrower: KL only, \emph{compact} domains, Stuart--Wolf's $C^0$-universality
+       assumption on the encoders. Gaussian results: centred Gaussian, linear encoders.
+\end{itemize}
+
+\lab{Results (theory).}
+\textbf{Prop.~3.1:} every variant vanishes \emph{iff} $s=\log r+{}$free term, with the free term $c(u)$
+(one-way), $c'(v)$ (reverse), or a constant (two-way, joint), \emph{for every} $D$.
+\textbf{Thm~3.4:} one flexible score makes all KL variants small simultaneously (assembled from
+Stuart--Wolf Thms~4.1/4.2 and 2.6).
+\textbf{Prop.~3.5:} moving mass $\varepsilon$ arbitrarily far costs $\le-\log(1-\varepsilon)$ in KL but
+grows linearly with distance in energy distance, so divergences can disagree in the tails.
+\textbf{Props.~3.6--3.7:} linear $L^2$ cannot reach zero two-way or joint loss on any correlated
+Gaussian (it couples past and future only by shrinking both marginals). As $\rho\to0$ it loses $3/8$
+(joint) or $1/3$ (two-way) of $I(u;v)$. \emph{Loss disagreement $=$ score misspecification.}
+
+\lab{Evidence.} The spread across loss variants collapses with MLP encoders: bent GP $14.8\to5.3$ points,
+GP $4.2\to2.4$; the best models are within ${\approx}1\%$ of the oracle.
+
+\caveat{The ``divergence does not matter'' half has not been tested by \emph{training} with a non-KL
+divergence. On real weather data joint $L^2$ beats one-way $L^2$, a finite-data effect outside the
+population theory.}
+
+% -------------------------------------------------------------------------
+\blk{2.\ Admissibility and convergence of the bank forecast (Secs.~4.1--4.2)}
+\lab{Why.} Stuart--Wolf's non-compact universality needs $|s|\le B$ outside a compact set, with an
+$e^{B}$ error term, enforced by truncating the score to zero. Is it necessary, or a
+convenience of the proof?
+
+\lab{Assumptions.} Admissible means $Z(u)<\infty$. The negative results use \emph{elliptical
+Student-$t$ futures} and MLPs whose activation is within bounded distance of ReLU (ReLU, GELU). The bank
+is i.i.d.\ from $\mu_v$ and independent of the training data.
+
+\lab{Results (theory).}
+\textbf{Prop.~4.1:} $s\le c\Rightarrow$ admissible for \emph{every} $\mu$ (so $L^2$ and cosine always are).
+\textbf{Props.~4.2--4.3:} if $s$ is linear in $v$, then $Z(u)=e^{b(u)}M_{\mu_v}(\cdot)$, the moment
+generating function; on Student-$t$ data the inner product is admissible only if it ignores the past,
+and ReLU/GELU encoders do not fix this.
+\textbf{Prop.~4.4:} bounded scores can be \emph{exact} only if $r$ is bounded (the price of boundedness;
+approximation in KL is still possible).
+\textbf{Thm~4.5:} admissible $\iff$ the bank forecast converges as $N\to\infty$.
+\textbf{Prop.~4.6:} regularly varying scores $\Rightarrow$ $\max_j w_j\to1$ (collapse onto the most
+extreme future).
+\textbf{Prop.~4.7:} $|s|\le\kappa\Rightarrow \mathrm{ESS}/N\ge e^{-2\kappa}$ uniformly, but sharpness is
+capped at $2\kappa$ nats.
+\textbf{Rem.~4.8:} training cannot see this, since a batch of 256 almost never contains a far-tail
+future. \emph{So the Stuart--Wolf tail condition is necessary, not technical.}
+
+\lab{Evidence.} Fixed linear score on $t_3$ futures: largest bank weight $0.24\to0.95$ as
+$N=10^2\to10^6$ ($\mathrm{ESS}/N\to10^{-6}$); $L^2$ stays at $\mathrm{ESS}/N=0.79$. Trained models on
+the $\nu=3$ heavy-tailed process, bank grown $10^2\to2\cdot10^5$: linear inner product
+$+32\%\to+4830\%$, MLP inner product $+11\%\to+45\%$, while bounded scores improve and level off.
+
+% -------------------------------------------------------------------------
+\blk{3.\ Saturating scores: tail amplification and exposure by the bank (Sec.~4.3)}
+\lab{Why.} Bounding the score fixes collapse, yet the $\tanh$ inner product \emph{still} got worse as
+the bank grew. Being admissible does not make the forecast's tail right.
+
+\lab{Assumptions.} Futures are \emph{regularly varying} with index $\nu$ (power-law tail with an angular
+measure). The score has a limit along rays: $s(u,t\theta)+\beta\log t\to\ell(u,\theta)$, with
+\emph{log-decay rate} $\beta$ and \emph{tail amplification} $A(u,\theta)=e^{\ell(u,\theta)}/Z(u)$.
+Claims about the \emph{true} tail assume jointly elliptical Student-$t$ data.
+
+\lab{Results (theory).}
+\textbf{Thm~4.12:} the forecast has tail index $\nu+\beta$. A saturating score ($\beta=0$) hands
+\emph{every} past the tail of the marginal, scaled by $A$; it can change how \emph{likely} an extreme
+is, never how \emph{large}.
+\textbf{Lem.~4.14:} the true conditional has index $\nu+d_u$; each observed past coordinate lightens the
+tail by one.
+\textbf{Cor.~4.15:} the standard scores bracket the truth: inner product has no model, saturating scores
+over-forecast extremes (by a factor ${\sim}t^{d_u}$), $L^2$ under-forecasts. The Student-$t$ kernel has the
+right tail iff $b=d_u$.
+\textbf{Prop.~4.16:} the log-quadratic family is well-specified on heavy tails with \emph{linear} encoders
+(the analogue of adding quadratics in the Gaussian case).
+\textbf{Prop.~4.17:} the KL-optimal bounded score is the \emph{clipped} $\log r$, which saturates at its
+\emph{floor}, so saturating \emph{high} is architectural: $\tanh$ sends extreme futures to the corners
+of the cube $[-1,1]^{d_z}$.
+\textbf{Thm~4.21 ($\min(N,A)$ law):} the bank's weight on an extreme set $T$, relative to $\mu_v(T)$,
+is between $\tfrac14\min(N,a)$ and $\min(N,4b+8\chi^2)$.
+\textbf{Thm~4.23:} the excess energy score grows \emph{linearly in $N$} up to $N\approx A$.
+\textbf{Prop.~4.25:} KL charges a plateau for its mass, energy for mass $\times$ distance; this
+motivates a \emph{bank energy loss} (the energy score of a $K$-bank forecast, added to the contrastive loss).
+
+\lab{Evidence.} Fixed plateau scores follow $\min(N,A)$ closely ($A=30$ and $A=1000$), with an
+energy-score bump at $N\approx A$. Trained, $\nu=3$: MLP $\tanh$ inner product turns around (best
+$+6.7\%$ at $30$k, $+9.3\%$ at $200$k); cosine, joint $L^2$ and the $t$-kernel decrease monotonically to
+$+0.5$--$0.8\%$. A ray probe of $A$, which uses no tail data, predicts the over-forecast factor across
+pasts with rank correlation $0.96$. Adding the bank energy loss removes the $\tanh$ turnaround
+(MLP: $+0.9\%$). With linear encoders only the logarithmic scores get close to the oracle.
+
+\caveat{That a \emph{trained} $\tanh$ score saturates high is explained and measured, not proved.}
+
+% -------------------------------------------------------------------------
+\blk{4.\ Embedding dimension and correlation (Sec.~4.4) \normalsize\mdseries(the October direction; in progress)}
+\lab{Assumptions.} Jointly elliptical Student-$t$ $(u,v)$; canonical correlations $\rho_i$, $k$ of them
+non-zero; AR($p$) series give $k\le p$, and AR(1) gives $\rho_1=|\varphi|$.
+
+\lab{Results (theory).}
+\textbf{Prop.~4.28:} $I(u;v)=-\frac12\sum_i\log(1-\rho_i^2)+c_\nu(d_u,d_v)$, a \emph{correlation}
+term plus a \emph{shared-scale} term that is independent of $\Sigma$. For $\nu=3$, $d_u=d_v=50$, the scale
+term ($1.20$ nats) dominates for every $|\varphi|<0.95$: most of what the past says is about the
+\emph{size} of the future.
+\textbf{Thm~4.30 / Cor.~4.31:} a bottleneck bound for any embedding. Linear encoders need
+the full dimension $d_v$ (the loss floor decreases slowly in $d_z$), nonlinear encoders need only $k+1$
+(the extra coordinate is $|b|^2$, the size).
+\textbf{Thm~4.32:} a rank-$d_z$ linear future encoder caps the forecast's tail index at $\nu+d_z$.
+\textbf{Prop.~4.33:} scores whose interaction is odd in $v$ (inner product, cosine, $\tanh$, $L^2$ with
+linear $g$) learn \emph{nothing} when $\varphi=0$, whatever $d_z$.
+
+\lab{First evidence} (AR(1), $\nu=3$, one seed, bank $200$k; climatology ${\approx}+5.6\%$ at
+$\varphi=0.6$). At $\varphi=0$, linear odd scores sit at or above climatology ($+7$ to $+12\%$ vs.\
+$+7.2\%$), while linear log-quadratic reaches $+0.15\%$ and the MLP $t$-kernel $+0.6\%$, consistent with
+Prop.~4.33. At $\varphi=0.6$, linear scores are flat in $d_z\in\{1,\dots,32\}$ ($\approx4.4$--$5.5\%$),
+while log-quadratic is at $+0.06\%$. So far, adding the scale terms matters far more than $d_z$.
+
+% -------------------------------------------------------------------------
+\blk{The hierarchy of scores}
+{\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.0cm}@{}}
+\toprule
+ & unbounded (inner prod.) & saturating (cosine, $\tanh$) & logarithmic ($t$-kernel, log-quad.) & coercive ($L^2$)\\
+\midrule
+model exists / bank converges & light tails only & always & if forecast index $>0$ & always\\
+tail index of forecast & none & $\nu$ (marginal's) & $\nu+b-b_v$ (learned) & lighter than any power\\
+bank weight on extremes & ${\approx}N$, until collapse & ${\approx}\min(N,A)$ & $\to0$ & $\to0$\\
+well-specified, elliptical heavy tails & no & no & yes (log-quad.) & no\\
+\bottomrule
+\end{tabular}}
+
+% -------------------------------------------------------------------------
+\blk{Where to go next}
+\begin{itemize}
+ \item \textbf{Experiments are rough.} Most runs are a single seed; the Gaussian-control and
+       real-data tables (BTC returns, Jena rain, stream discharge) are not yet filled in; the
+       Sec.~4.4 sweep has the dimension axis at $\varphi=0.6$ only and no nonlinear-encoder
+       $d_z$ sweep yet.
+ \item \textbf{Train with the energy distance (must).} Sec.~3 claims divergence invariance but only
+       KL has been trained (plus the bank-energy add-on). Train the one-way loss with energy distance
+       (BST Rem.~3.5) across the score families and test whether the divergences agree in the bulk
+       and differ in the tails, as Prop.~3.5 predicts.
+ \item \textbf{Non-compact universal approximation.} Prove universality on $\R^{d}$ for two-tower
+       architectures with a \emph{prescribed tail} ($L^2$, Student-$t$ kernel, log-quadratic) without
+       truncating to a compact set (Sec.~4 shows the tail condition cannot be dropped).
+\end{itemize}
+
+\end{document}
