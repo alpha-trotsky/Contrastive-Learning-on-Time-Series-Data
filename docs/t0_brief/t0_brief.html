@@ -83,13 +83,26 @@
 </table>
 <p class="cap">Lower is better. Green: the 95% interval excludes zero. Fitted shapes are ξ ≈ 0.2–0.3 (BTC) and 0.3–0.5 (rain), i.e. tail index 2–5. On flow a forced power-law tail fits ξ ≈ 1.2–1.6 (flash floods from baseflow, where t0's spread is tiny) and makes the 1-in-1000 log loss 28–88% worse. The selection rule keeps t0 there. BTC's 1-in-1000 numbers rest on 12 test exceedances: 2024 was calm.</p>
 
-<!--LODO-->
+<h2 class="pb"><span class="n">4</span>What transfers to a series the correction never saw</h2>
+<p>For a zero-shot model the in-domain layer above is not the point. What matters is whether a fixed correction works on a series it never saw. Each correction below is a function of t0's own knots plus at most one long-run statistic. Its parameters come <i>only</i> from the bank-period windows of the other two series, and it is then scored on the held-out series' test windows. The selection criterion was fixed before any test score was computed (mean log score ratio vs t0 over CRPS, q0.999 pinball and the two exceedance log losses).</p>
+<ul>
+<li><b>A</b>: t0's own tail rule made power-law: beyond q0.99, <code>Q(u) = q99 + s/ξ·[((1−u)/0.01)<sup>−ξ</sup> − 1]</code>, with t0's slope <code>s</code>. ξ = 0 is t0. One number from a grid.</li>
+<li><b>B</b>: GPD beyond q0.99 with scale <code>σ = κ(q99 − q50) + κ₀·s<sub>long</sub></code>, where <code>s<sub>long</sub></code> is the std of the last 8192 steps. Three numbers, fitted by pooled maximum likelihood. The long-run term is what lets a storm follow a dry past. Without it, exceedances divided by t0's near-zero spread are unbounded, and an earlier version of this test failed for exactly that reason.</li>
+<li><b>C</b>: shrink the spread when the context is louder than the long run: <code>Q′ = q50 + (Q − q50)·min(1, (s<sub>ctx</sub>/s<sub>long</sub>)<sup>−γ</sup>)</code>. γ = 0 is t0. One number from a grid. This directly targets Failure 1.</li>
+<li><b>D</b>: a two-sided version of C (m clipped to [¼, 4]), followed by B refitted on the damped knots.</li>
+</ul>
+<!--LODOTABLE-->
+<p class="cap">% change vs t0 as shipped on the held-out series' test windows (lower is better). Green / red: the 95% block-bootstrap interval excludes zero in that direction. q0.999 = pinball loss at that level; 1-in-100 / 1-in-1000 = log loss of the event |v| &gt; the series' 99th / 99.9th percentile. Rain's lower tail is untouched, and BTC's q0.001 behaves like its q0.999 (in the JSON).</p>
+<!--LODOTEXT-->
 
 <h2><span class="n">5</span>Two smaller findings</h2>
 <p><b>Std floor in input units.</b> t0 clamps the context std at 0.01 in the units it is given. On 1000 BTC test windows, raw 1-min log returns score CRPS 0.348 vs 0.305 for the same series divided by its RMS (context 64), and the q10–q90 spread is 1.88 vs 1.50 (realised: 1.21). At context 1024 the gap is 1%. Any small-valued series (returns, rates, probabilities) passed without rescaling is affected.<br>
 <b>The embedding carries no scale.</b> A ridge probe on t0's frozen last-token embedding predicts the log size of the BTC future with R² −0.22, against 0.57 for the past's mean square alone. Appending t0's two scaler numbers gives R² 0.60. This is expected for an encoder that standardises its input. It matters for anyone reusing t0 as a feature extractor, and it is why fix C below is formulated outside the network.</p>
 
-<!--PROPOSAL-->
+<h2><span class="n">6</span>What I would change in the model, and what I would test next</h2>
+<p><b>Hypothesis 1: predict the tail instead of extrapolating it.</b> The in-domain tail shows what is available (−22 to −41% q0.999 pinball on rain). The hold-outs show that no single rule captures it: fitted on each series' own data, the shape is ξ ≈ 0.32 (BTC), 0.23 (rain) and 1.3 (flow), so a fixed exponential or a fixed power law is wrong somewhere. A small head that outputs (ξ, σ) per window beyond q0.99 could learn when tails are heavy. It would be trained with the GPD likelihood on exceedances, or more cheaply by adding 0.001 / 0.999 to the training quantile set, with σ allowed to depend on a long-run scale. A cheaper fix independent of both: <b>make the std floor relative</b> (Section 5).</p>
+<p><b>Hypothesis 2: condition the output scale on a long-run scale, not only the running std.</b> Fix C is the post-hoc version: one exponent, chosen on other series. <!--H1EVIDENCE--> Inside the model, the natural form is to give the network the scaler statistics of a much longer window (or several windows), e.g. as a scale embedding next to the patch tokens. It could then learn that loud contexts mean-revert. The frozen embedding carries no scale (Section 5), so the network currently cannot learn this itself.</p>
+<p><b>Next tests I would run.</b> (i) Repeat Section 4 on a heavy-tailed subset of a public benchmark (GIFT-Eval or fev-bench, 20+ series), so that three hold-outs become a benchmark. (ii) Train the tail head of Hypothesis 1 on frozen t0 with leave-one-domain-out evaluation; this needs a GPU-day, not a pretraining run. (iii) Re-run rain with humidity and pressure as t0 covariates to settle Section 1's unfair comparison.</p>
 
 <div class="foot">Caveats: three series, so the leave-one-out results are three hold-outs and not a benchmark. CPU, float32. Rain comparators see covariates that t0 does not. BTC 2023–24 and USGS 2018–25 could be in t0's pretraining corpus; the post-release set rules this out only for rain. Two seeds per trained comparator. The in-domain tail (Section 3) is a calibration layer, not zero-shot.</div>
 </body>
