@@ -204,6 +204,18 @@ Reading:
 - This is a calibration layer using in-domain data (three parameters per tail), so "t0 + tail
   layer" is no longer zero-shot.
 
+**Does the tail transfer across series?** (`analysis/t0_tail_lodo.py`, `analysis/t0_tail_xi.py`;
+`t0lodo_summary.json`, `t0xi_summary.json`.)
+- *Fitted on the other two series* (scale-free GPD, σ = κ(q_τ − q50)): fails. q0.999 pinball is
+  37–97% worse on rain, 490–540% worse on flow, orders of magnitude worse on BTC. Measured against
+  t0's own spread, the tail shape is ξ ≈ 0.33 on BTC, ≈ 1.3 on flow, unbounded on rain.
+- *t0's rule with a power-law exponent* (slope at q99 kept, one global ξ chosen on the other two
+  series): mixed. Flow improves (q0.999 pinball −6% / −24%), but BTC (+15% / +27%) and rain
+  (+12% / +14%) get worse. A fixed ξ = 0.3 (sensitivity check, not chosen blind) helps flow
+  (−6% / −15%) and BTC at context 1024 (−4%), and hurts rain slightly (+3–6%).
+- Conclusion: the large in-domain gains need series-specific information, so the tail index
+  should be predicted from the context rather than fixed.
+
 ## 5. t0 as a frozen past encoder (Connection 2)
 
 Design: the 1024-d output of t0's transformer at the last context token (the token t0 decodes
