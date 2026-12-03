@@ -8,7 +8,7 @@ import json
 from analysis.t0_data import OUT
 
 VARIANTS = [('A_xi', 'A  power-law tail, one ξ'), ('B_gpd99', 'B  GPD tail, long-run scale'),
-            ('C_shrink', "C  shrink spread (hyp. 2)"), ('D_damp+gpd99', 'D  damp + GPD tail')]
+            ('C_shrink', "C  shrink spread (hyp. 2)")]      # D (damp + GPD) is in the JSON
 TESTS = [('btc', 'btc', 'BTC'), ('rain', 'rain', 'rain'), ('rain', 'rain_fresh', 'rain, post-release'),
          ('flow', 'flow', 'flow')]
 KEYS = [('crps', 'CRPS'), ('pinball_0.999', 'q0.999'), ('logloss_0.01', '1-in-100'), ('logloss_0.001', '1-in-1000')]
@@ -61,8 +61,8 @@ def main():
             ch = R[c]['held_out'][h]['chosen']
             par.append(f"c{c}: ξ {ch['xi']}, γ {ch['gamma_shrink']}")
         if html:
-            lines.append(f'<tr class="grp"><td colspan="{1 + 4 * len(ctxs)}">{label} '
-                         f'<span class="ci">(parameters from the other two series; {"; ".join(par)})</span></td></tr>')
+            lines.append(f'<tr class="grp"><td colspan="{1 + 4 * len(ctxs)}">held out: {label} '
+                         f'<span class="ci">({"; ".join(par)})</span></td></tr>')
         else:
             lines.append(f'| **{label}** ({"; ".join(par)}) |' + ' |' * (4 * len(ctxs)))
         for v, vl in VARIANTS:

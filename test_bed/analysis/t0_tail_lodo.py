@@ -1,5 +1,8 @@
 """Leave-one-dataset-out (LODO) power-law tail for t0-gamma.
 
+SUPERSEDED by analysis/t0_tail_lodo2.py (its variant A is this rule; the pooled fit
+below hit its xi = 3 bound because exceedances are divided by t0's near-zero spread).
+
 The tail layer of analysis/t0_tailfix.py is fitted on bank-period windows of the
 SAME series it is tested on, so "t0 + tail layer" is no longer zero-shot.  Here
 the tail is fitted only on the OTHER two series and applied unchanged to the

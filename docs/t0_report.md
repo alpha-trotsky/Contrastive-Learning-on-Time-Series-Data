@@ -204,6 +204,42 @@ Reading:
 - This is a calibration layer using in-domain data (three parameters per tail), so "t0 + tail
   layer" is no longer zero-shot.
 
+## 4b. Leave-one-dataset-out: what transfers (`analysis/t0_tail_lodo2.py`)
+
+Every correction's parameters come only from the bank-period windows of the other two series;
+scored on the held-out series' test windows against t0 as shipped (% change, `*` = 95% block-bootstrap
+interval excludes zero). Regenerate t0's knots with `python -m analysis.t0_knots --data {btc,rain,flow,rain_fresh} --ctx {64,1024}`,
+then `python -m analysis.t0_tail_lodo2 --ctx {64,1024}` and `python -m analysis.t0_lodo2_table --md`.
+
+- A: t0's tail rule with power-law shape xi (t0's own slope), one number from a grid.
+- B: GPD beyond q0.99, sigma = kappa (q99 - q50) + kappa0 s_long (s_long = std of the last 8192 steps), pooled MLE.
+- C: shrink spread when the context is louder than the long run, Q' = q50 + (Q - q50) min(1, (s_ctx/s_long)^-gamma).
+
+| held out / variant | c64 CRPS | c64 q0.999 | c64 1-in-100 | c64 1-in-1000 | c1024 CRPS | c1024 q0.999 | c1024 1-in-100 | c1024 1-in-1000 |
+|---|---|---|---|---|---|---|---|---|
+| **BTC** (c64: ξ 0.75, γ 0.2; c1024: ξ 1.0, γ 0.5) | | | | | | | | |
+| A  power-law tail, one ξ | +0.0 | +15.1* | +1.0 | +30.5* | +0.0 | +27.0* | +2.2 | +55.1* |
+| B  GPD tail, long-run scale | +0.0 | +191.1* | +18.9* | +153.6* | +0.1* | +292.0* | +24.6* | +231.2* |
+| C  shrink spread (hyp. 2) | -0.4* | -0.9 | -6.3* | -14.5* | +0.0 | +3.6* | -1.4 | -7.9* |
+| **rain** (c64: ξ 0.5, γ 0.3; c1024: ξ 0.75, γ 0.1) | | | | | | | | |
+| A  power-law tail, one ξ | +0.0 | +12.0* | -0.5* | -1.0 | +0.0 | +14.3* | -8.1* | -7.8* |
+| B  GPD tail, long-run scale | +0.0 | +14.3* | -19.8* | -9.5* | +0.0 | +24.2* | -11.8* | -10.0* |
+| C  shrink spread (hyp. 2) | -3.5* | -5.9* | +0.7 | -6.0* | -0.2* | -0.4* | -0.2* | -0.9* |
+| **rain, post-release** (c64: ξ 0.5, γ 0.3; c1024: ξ 0.75, γ 0.1) | | | | | | | | |
+| A  power-law tail, one ξ | +0.0 | +11.2* | -0.8* | -3.5 | +0.0 | +6.8 | -9.6* | -4.7 |
+| B  GPD tail, long-run scale | +0.0 | +10.0 | -20.2* | -3.4 | +0.0 | +17.0* | -13.9* | -2.7 |
+| C  shrink spread (hyp. 2) | -1.6* | -3.6* | -1.6* | -7.4* | -0.0 | +0.2 | -0.0 | -0.1 |
+| **flow** (c64: ξ 0.3, γ 0.1; c1024: ξ 0.5, γ 0.3) | | | | | | | | |
+| A  power-law tail, one ξ | -0.0 | -6.0* | -10.7* | +0.6* | -0.0 | -23.7* | -12.4* | +1.6* |
+| B  GPD tail, long-run scale | -0.1 | -28.3* | -14.8 | +23.8* | -0.0 | -9.4 | -9.3 | +24.1* |
+| C  shrink spread (hyp. 2) | -0.5* | +0.4 | -0.1 | -0.8 | +0.3* | +3.5* | +1.4 | +4.6 |
+
+The earlier version (`t0_tail_lodo.py`) divided exceedances by t0's own spread; after dry or baseflow
+pasts that spread is ~0, the pooled fit ran into its xi = 3 bound, and the transferred tails were absurd.
+With the long-run term the in-domain shapes are finite: xi ~ 0.3 (BTC), 0.2-0.3 (rain), 1.2-1.3 (flow).
+C transfers at context 64 (CRPS down on all four test sets, nothing significantly worse) and is a wash at
+context 1024. No fixed tail transfers: every tail chosen on the other two series hurts BTC.
+
 ## 5. t0 as a frozen past encoder (Connection 2)
 
 Design: the 1024-d output of t0's transformer at the last context token (the token t0 decodes

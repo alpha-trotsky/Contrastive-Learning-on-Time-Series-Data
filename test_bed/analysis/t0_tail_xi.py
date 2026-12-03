@@ -1,5 +1,8 @@
 """A one-parameter power-law version of t0's own tail rule, chosen without the test series.
 
+SUPERSEDED by analysis/t0_tail_lodo2.py (its variant A is this rule; the pooled fit
+below hit its xi = 3 bound because exceedances are divided by t0's near-zero spread).
+
 t0 extends its quantiles beyond q0.99 by (t0.quantile.extend_quantile_tails)
 
     Q(u) = q99 + s log(0.01 / (1 - u)),          s = (q99 - q95) / log 5
