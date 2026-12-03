@@ -11,3 +11,9 @@ test_bed/results/t0_report/*_metrics.pt
 test_bed/results/t0_report/clim_*.pt
 test_bed/results/t0_report/*_quantiles.npz
 test_bed/results/t0_report/native/
+# LaTeX build files (docs/t0_brief)
+docs/t0_brief/*.aux
+docs/t0_brief/*.log
+docs/t0_brief/*.out
+docs/t0_brief/*.fls
+docs/t0_brief/*.fdb_latexmk
