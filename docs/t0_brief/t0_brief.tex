@@ -1,0 +1,319 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[letterpaper,margin=0.55in,columnsep=0.22in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[font=footnotesize,labelfont=bf,skip=3pt]{caption}
+\usepackage{enumitem}
+\usepackage[round]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{7pt plus 2pt minus 1pt}{3pt plus 1pt}
+\titleformat{\paragraph}[runin]{\normalfont\itshape}{}{}{}[.]
+\titlespacing*{\paragraph}{0pt}{3pt plus 1pt}{0.5em}
+\setlength{\parskip}{0pt}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\abovedisplayskip}{4pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{4pt plus 1pt minus 1pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\tabcolsep}{4pt}
+
+\definecolor{worse}{RGB}{170,40,30}
+\newcommand{\better}[1]{{\boldmath\bfseries #1}}
+\newcommand{\worse}[1]{\textcolor{worse}{#1}}
+\newcommand{\tz}{t0}
+\newcommand{\slong}{s_{\mathrm{long}}}
+\newcommand{\sctx}{s_{\mathrm{ctx}}}
+
+\title{\vspace{-1.2em}\Large\bfseries Conditional scale and tail behaviour of \tz-gamma\\ on heavy-tailed time series}
+\author{Aleksandr Beliaev}
+\date{\small December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+
+\begin{abstract}
+\noindent
+We evaluate the zero-shot forecaster \tz-gamma on three public heavy-tailed series (one-minute
+Bitcoin returns, ten-minute rainfall, fifteen-minute river discharge) and a rainfall test set
+collected after the model's release. On average accuracy \tz{} is competitive with per-series
+trained probabilistic forecasters. Its failures are in scale and in the tails. Because forecasts are rescaled
+by the standard deviation of the context, predictive spread is too large after unusually
+large pasts: on rainfall at context 64 the outcome exceeds \tz's 0.99 quantile 0.07\% of the
+time after the loudest third of pasts. Beyond its outermost trained quantile \tz{} extrapolates an
+exponential tail; replacing it with a generalised Pareto tail fitted in-domain reduces the
+0.999 pinball loss by 22--41\% on rainfall. In a leave-one-dataset-out test, a one-parameter
+shrinkage of the spread towards a long-run scale transfers to unseen series at short context
+(CRPS lower on all four test sets, no significant deterioration on any score), whereas no
+fixed tail does, because the appropriate tail index differs by a factor of about four
+between series. This suggests predicting the tail per series and conditioning the output scale
+on a long-run statistic.
+\end{abstract}
+
+\section{Setup}
+
+\paragraph{Data} We use BTC/USDT one-minute log returns (Binance), Jena ten-minute rainfall
+(MPI-BGC roof station) and Peachtree Creek fifteen-minute discharge (USGS 02336300). Each series is
+split chronologically into training, bank and test periods (50/30/20\%, separated by gaps), with
+test periods 2023-10 to 2024-12, 2021-08 to 2025-12 and 2018-05 to 2025-12 respectively. A fourth
+test set contains Jena rainfall from 2026-10-01 to 2026-12-01 (2\,209 windows), after the release
+of \tz, which excludes training-set leakage for that series. Each series is divided by its
+training-period root mean square. We forecast $H=16$ steps from a context of length
+$L\in\{64,1024\}$ and evaluate on 5\,000 test windows per series, evenly spaced in time.
+
+\paragraph{Models} \tz-gamma (256M parameters, \texttt{tfc-t0}~0.6.1) is run with its
+recommended settings on the target history only. It outputs 21 quantile knots $q_u$,
+$u\in\{0.01,0.05,\dots,0.95,0.99\}$, per horizon step. As comparators we use contrastive
+``bank'' forecasters from our ongoing work, trained separately on each series (two seeds). They score a past against
+a bank of $8.7$--$11.8\times10^4$ observed futures and forecast the softmax-weighted empirical
+distribution.
+
+\paragraph{Scores} CRPS is computed through its quantile decomposition
+$\mathrm{CRPS}(F,y)=2\int_0^1\rho_u\{y-F^{-1}(u)\}\,du$ with
+$\rho_u(e)=e\,(u-\mathbf 1\{e<0\})$, over 1\,000 stratified levels. Tail scores are the pinball
+loss $2\rho_{0.999}$ and the log loss of the events $E_p=\{|y_h|>t_p\}$, where $t_p$ is the
+$(1-p)$ quantile of $|y|$ over the training and bank periods ($p=10^{-2},10^{-3}$, the
+``1-in-100'' and ``1-in-1000'' events). Modifications of \tz{} are reported as the paired
+relative change $100\,(\bar S_{\mathrm{mod}}/\bar S_{\tz}-1)$ on identical windows, with 95\%
+moving-block bootstrap intervals (blocks of 50 consecutive windows; \citealp{kunsch1989}).
+
+\section{Average accuracy}
+
+\begin{table}[t]
+\centering\small
+\caption{CRPS skill relative to climatology (the unweighted bank), \% (higher is better).
+Contrastive rows are means over two seeds (s.d.\ ${\le}1.5$).}
+\label{tab:acc}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & BTC & rain & flow & rain$^{\dagger}$ \\
+\midrule
+\tz-gamma, $L=64$   & 1.3 & $-10.9$ & 78.2 & $-12.9$ \\
+\tz-gamma, $L=1024$ & 4.0 & 4.4 & \textbf{78.7} & 2.2 \\
+Best contrastive    & \textbf{4.2} & \textbf{10.1} & 75.7 & \textbf{15.9} \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize $^{\dagger}$Post-release test set (2026-10 to 2026-12).}
+\end{table}
+
+At $L=1024$, \tz{} is within 0.2 points of the best trained comparator on BTC and ahead of it
+on discharge (Table~\ref{tab:acc}). It is behind on rainfall, where the comparators
+also see humidity and pressure, so that comparison is not like-for-like. At $L=64$ the context is
+two 32-step patches, and accuracy drops accordingly.
+
+\begin{table*}[t]
+\centering\small
+\caption{Leave-one-dataset-out results: \% change relative to \tz{} as shipped on the held-out
+series' test windows (lower is better). Parameters are chosen on the other two series only;
+the values of $\xi_{\mathrm A}$ and $\gamma_{\mathrm C}$ selected are given for each held-out series.
+\textbf{Bold}: 95\% block-bootstrap interval below zero; \worse{red}: above zero.}
+\label{tab:lodo}
+\begin{tabular}{@{}l*{4}{r}@{\hspace{14pt}}*{4}{r}@{}}
+\toprule
+ & \multicolumn{4}{c}{$L=64$} & \multicolumn{4}{c}{$L=1024$} \\
+\cmidrule(r{14pt}){2-5}\cmidrule{6-9}
+ & CRPS & $\rho_{0.999}$ & 1-in-100 & 1-in-1000 & CRPS & $\rho_{0.999}$ & 1-in-100 & 1-in-1000 \\
+\midrule
+\csname @@input\endcsname lodo_rows.tex
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Conditional over-reaction of the spread}
+
+\tz{} standardises the context by its running mean $\mu$ and standard deviation
+$\sigma=\max\{\mathrm{sd}(x),\,0.01\}$, applies $\operatorname{arcsinh}$, and maps the network
+output back with the statistics at the last context step, so that
+\begin{equation}\label{eq:scale}
+q_u = \mu + \sigma\,\sinh g_u(\tilde x),\qquad \tilde x=\operatorname{arcsinh}\{(x-\mu)/\sigma\}.
+\end{equation}
+For a given standardised context shape, the predictive spread is therefore proportional to the
+spread of the context. This is correct on average (Spearman correlation 0.78 between forecast
+and realised future mean square on BTC), but large deviations mean-revert, so it fails
+conditionally. Table~\ref{tab:cond} groups test windows by the mean square of the
+last 64 observations.
+
+\begin{table}[t]
+\centering\small
+\caption{Share of outcomes (\%) above \tz's own $q_{0.95}$\,/\,$q_{0.99}$ by tercile of the
+past mean square (nominal 5\,/\,1). Rain's ``dry'' group are all-zero pasts. Last column:
+forecast over realised future mean square in the top decile of pasts.}
+\label{tab:cond}
+\begin{tabular}{@{}lccccr@{}}
+\toprule
+ & dry & small & mid & large & top dec. \\
+\midrule
+BTC, 64    & --         & 5.5/1.41 & 4.5/1.18 & 3.5/0.75 & 2.7 \\
+BTC, 1024  & --         & 5.6/1.39 & 4.8/1.23 & 4.3/0.91 & 1.5 \\
+Rain, 64   & 1.2/1.21   & 2.8/0.37 & 2.5/0.68 & 1.0/0.07 & 131 \\
+Rain, 1024 & 1.2/0.79   & 3.0/0.84 & 3.3/0.87 & 2.0/0.27 & 14.5 \\
+Flow, 1024 & --         & 5.1/1.37 & 4.5/1.14 & 5.4/1.93 & 0.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+After the largest pasts the upper quantiles are too wide, most severely on rainfall at $L=64$,
+where the forecast mean square in the top decile is 131 times the realised one. A longer
+context reduces the effect (14.5 at $L=1024$) but does not remove it. Discharge shows the
+opposite sign after floods, whose recession is slow. Averaged over all windows the central
+99.8\% interval under-covers on every series (98.5--99.5\%), so the tails are not uniformly
+too heavy; they are mis-scaled conditionally on the context.
+
+\section{Tail extrapolation}
+
+Beyond its outermost trained knot, \tz{} extends the quantile function linearly in the log
+tail probability (\texttt{extend\_quantile\_tails}):
+\begin{equation}\label{eq:t0tail}
+Q(u)=q_{0.99}+s\log\frac{0.01}{1-u},\qquad s=\frac{q_{0.99}-q_{0.95}}{\log 5},
+\end{equation}
+for $u>0.99$, and symmetrically below $q_{0.01}$. This is an exponential tail. As an
+alternative we use a generalised Pareto (GPD) tail above a threshold level
+$\tau$ \citep{pickands1975,coles2001}, anchored on \tz's own knots,
+\begin{equation}\label{eq:gpd}
+Q(u)=q_\tau+\frac{\sigma}{\xi}\left[\left(\frac{1-u}{1-\tau}\right)^{-\xi}-1\right],\qquad u>\tau,
+\end{equation}
+which has tail index $1/\xi$ and reduces to an exponential tail as $\xi\to0$. In this section
+$\sigma=\kappa(q_\tau-q_{0.5})+\kappa_0$, and $(\xi,\kappa,\kappa_0)$ are estimated by maximum
+likelihood on the exceedances of 5\,000 bank-period windows of the same series. The threshold
+$\tau\in\{0.90,0.95,0.99\}$, or keeping \eqref{eq:t0tail}, is selected by a rule fixed in advance
+on a later slice of the bank period; the test period is not used for any choice.
+
+\begin{table}[t]
+\centering\small
+\caption{In-domain GPD tail: \% change relative to \tz{} as shipped (lower is better), with 95\%
+block-bootstrap intervals.}
+\label{tab:indomain}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcrrr@{}}
+\toprule
+ & $\tau$ & $\rho_{0.999}$ & 1-in-100 & 1-in-1000 \\
+\midrule
+BTC, 64    & 0.90 & $-9.2$ {\scriptsize[$-13,-4$]} & $-6.8$ {\scriptsize[$-10,-4$]} & $-18.9$ {\scriptsize[$-28,-7$]} \\
+Rain, 64   & 0.95 & $-41.2$ {\scriptsize[$-49,-33$]} & $-14.1$ {\scriptsize[$-21,-7$]} & $-13.1$ {\scriptsize[$-21,-5$]} \\
+Rain, 1024 & 0.99 & $-22.4$ {\scriptsize[$-29,-14$]} & $-13.6$ {\scriptsize[$-18,-9$]} & $-10.6$ {\scriptsize[$-16,-0.4$]} \\
+Flow, both & --   & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The selected tails improve all tail scores on BTC at $L=64$ and on rainfall at both context
+lengths (Table~\ref{tab:indomain}); CRPS changes by at most $-2.4\%$, since the body is
+unchanged. On BTC at $L=1024$ the changes are smaller and not significant ($\rho_{0.999}$:
+$-2.8\%$). On the post-release rainfall set the point estimates are similar ($-32$ to $-34\%$
+on $\rho_{0.999}$) but the intervals include zero. The fitted shapes are $\xi\approx0.2$--$0.3$
+(BTC) and $0.3$--$0.5$ (rain), i.e.\ tail indices between 2 and 5. On discharge a forced power
+law fits $\xi\approx1.2$--$1.6$ and degrades the 1-in-1000 log loss, and the selection rule
+retains \eqref{eq:t0tail}. The BTC 1-in-1000 results rest on 12 test exceedances.
+
+\section{Transfer to unseen series}
+
+The tail in Section~4 is fitted on each series' own data and is therefore a calibration layer,
+not a zero-shot method. To test what transfers, every correction below has its parameters
+chosen only on the bank-period windows of the two other series and is then evaluated on the
+held-out series. Let $\sctx$ be the standard deviation of the context and $\slong$ that of the
+last 8\,192 observations, both floored at 0.01.
+\begin{itemize}
+\item[\textbf{A}] Equation~\eqref{eq:gpd} with $\tau=0.99$ and $\sigma=s$ from \eqref{eq:t0tail},
+i.e.\ \tz's own tail with a power-law shape; one parameter $\xi$, chosen from a grid.
+\item[\textbf{B}] Equation~\eqref{eq:gpd} with $\tau=0.99$ and
+$\sigma=\kappa(q_{0.99}-q_{0.5})+\kappa_0\slong$; $(\xi,\kappa,\kappa_0)$ by pooled maximum likelihood.
+\item[\textbf{C}] Spread shrinkage,
+$Q'(u)=q_{0.5}+m\,\{Q(u)-q_{0.5}\}$ with $m=\min\{1,(\sctx/\slong)^{-\gamma}\}$;
+one parameter $\gamma$, chosen from a grid.
+\end{itemize}
+Grid choices minimise the mean over the scores of $\log(\bar S_{\mathrm{mod}}/\bar S_{\tz})$,
+a criterion fixed before any test score was computed. The term in $\slong$ in B is needed
+because after a dry or base-flow context $q_{0.99}-q_{0.5}\approx0$ while the next outcome can
+be large. An earlier version of the test without it produced unbounded fitted shapes, an artefact of
+dividing exceedances by a vanishing spread.
+
+\paragraph{Spread shrinkage transfers at short context} With $\gamma$ chosen on the other series
+(0.1--0.3), C lowers CRPS on all four test sets at $L=64$ (BTC $-0.4\%$, rain $-3.5\%$, post-release
+rain $-1.6\%$, discharge $-0.5\%$) and the 1-in-1000 log loss on BTC and both rainfall sets, with no
+significant deterioration on any score (Table~\ref{tab:lodo}). At $L=1024$ the effect is mixed:
+small improvements on rainfall, a small deterioration on discharge ($+0.3\%$ CRPS, $+3.5\%$
+$\rho_{0.999}$), and on BTC an improved 1-in-1000 log loss ($-7.9\%$) but a worse $\rho_{0.999}$
+($+3.6\%$). A long context therefore already supplies much of what C adds. The gain is concentrated where
+\tz{} has little history.
+
+\paragraph{No fixed tail transfers} Every tail chosen on the other two series is heavier than
+BTC's own and worsens all BTC tail scores (A: $+15$ to $+55\%$; B: $+19$ to $+292\%$). On
+rainfall, A and B improve the exceedance log losses (1-in-100: $-8$ to $-20\%$) but place
+$q_{0.999}$ too far out ($+12$ to $+24\%$). On discharge they improve $\rho_{0.999}$ and worsen the
+1-in-1000 log loss. Fitted in-domain, B has $\xi\approx0.3$ (BTC), $0.2$--$0.3$ (rain) and
+$1.2$--$1.3$ (discharge). The series differ in tail heaviness, and a single tail
+cannot be right for all of them.
+
+\section{Two further observations}
+
+\paragraph{Absolute standard-deviation floor} The floor of 0.01 in \eqref{eq:scale} is applied in
+the units of the input. Given raw one-minute BTC log returns (standard deviation
+$1.1\times10^{-3}$) rather than the same series divided by its root mean square, \tz's CRPS on
+1\,000 test windows rises from 0.305 to 0.348 ($+14\%$) at $L=64$, and its $q_{0.1}$--$q_{0.9}$
+width from 1.50 to 1.88 (realised: 1.21). At $L=1024$ the difference is 1\%. Any
+small-valued series (returns, rates, probabilities) is affected unless it is rescaled before
+being passed to \tz.
+
+\paragraph{The embedding carries no scale information} A ridge probe on \tz's frozen last-token
+embedding predicts the log mean square of the BTC future with $R^2=-0.22$ ($L=64$) and $-0.02$
+($L=1024$), against 0.57 for the past mean square alone; appending $\log\sigma$ and $\mu$ from
+\eqref{eq:scale} raises it to 0.60 and 0.63. This is a direct consequence of the
+normalisation.
+
+\section{Discussion}
+
+\paragraph{Hypothesis 1: the tail should be predicted, not extrapolated} The in-domain results
+show substantial headroom beyond $q_{0.99}$, and the transfer results show that neither the
+exponential rule \eqref{eq:t0tail} nor any fixed power law captures it across series. A tail head
+that outputs $(\xi,\sigma)$ of \eqref{eq:gpd} per window, trained with the GPD likelihood on
+exceedances of $q_{0.99}$ and with $\sigma$ allowed to depend on a long-run scale, would let the
+tail index vary with the series \citep[cf.][]{ehrlich2021,pasche2024}. Adding levels $0.001$ and
+$0.999$ to the training quantiles is a cheaper partial step.
+
+\paragraph{Hypothesis 2: the output scale should depend on a long-run statistic} Equation
+\eqref{eq:scale} ties the scale to the context alone, as reversible instance normalisation does
+\citep{kim2022}. Correction C is a post-hoc version of conditioning on a longer window, and it
+transfers at short context. Inside the model, statistics of a longer window could be supplied
+alongside the patch tokens. Independently, the floor in \eqref{eq:scale} could be made relative
+to the scale of the series.
+
+\paragraph{Limitations} Three series give three hold-outs, not a benchmark. BTC 2023--24 and
+USGS 2018--25 may be in \tz's pretraining data; the post-release set excludes this only for
+rainfall. Correction C uses 8\,192 steps of history that \tz{} does not see at these context
+lengths. All computations are on CPU in float32.
+
+\paragraph{Next steps} (i) Repeat Section~5 on a heavy-tailed subset of GIFT-Eval
+\citep{aksu2024} with 20 or more series. (ii) Train the tail head of Hypothesis~1 on a frozen \tz{}
+with leave-one-domain-out evaluation. (iii) Rerun rainfall with humidity and pressure as \tz{}
+covariates.
+
+\paragraph{Reproducibility} Code and per-run results are available on request; every number in
+this note is produced by the scripts in the accompanying repository. The experiment code and a
+first draft of this note were prepared with the help of an AI coding assistant.
+
+\begingroup
+\footnotesize
+\setlength{\bibsep}{1pt}
+\renewcommand{\section}[2]{\vspace{4pt}\noindent\textbf{References}\par\vspace{2pt}}
+\setlength{\itemsep}{0pt}
+\begin{thebibliography}{9}
+\bibitem[Aksu et~al.(2024)]{aksu2024} T.~Aksu, G.~Woo, J.~Liu, X.~Liu, C.~Liu, S.~Savarese, C.~Xiong and D.~Sahoo. GIFT-Eval: A benchmark for general time series forecasting model evaluation. \emph{arXiv:2410.10393}, 2024.
+\bibitem[Coles(2001)]{coles2001} S.~Coles. \emph{An Introduction to Statistical Modeling of Extreme Values}. Springer, 2001.
+\bibitem[Ehrlich et~al.(2021)]{ehrlich2021} E.~Ehrlich, L.~Callot and F.-X.~Aubet. Spliced binned-Pareto distribution for robust modeling of heavy-tailed time series. \emph{arXiv:2106.10952}, 2021.
+\bibitem[Kim et~al.(2022)]{kim2022} T.~Kim, J.~Kim, Y.~Tae, C.~Park, J.-H.~Choi and J.~Choo. Reversible instance normalization for accurate time-series forecasting against distribution shift. \emph{ICLR}, 2022.
+\bibitem[K{\"u}nsch(1989)]{kunsch1989} H.~R.~K{\"u}nsch. The jackknife and the bootstrap for general stationary observations. \emph{Annals of Statistics}, 17(3):1217--1241, 1989.
+\bibitem[Pasche and Engelke(2024)]{pasche2024} O.~C.~Pasche and S.~Engelke. Neural networks for extreme quantile regression with an application to forecasting of flood risk. \emph{Annals of Applied Statistics}, 18(4), 2024.
+\bibitem[Pickands(1975)]{pickands1975} J.~Pickands. Statistical inference using extreme order statistics. \emph{Annals of Statistics}, 3(1):119--131, 1975.
+\end{thebibliography}
+\endgroup
+
+\end{document}
