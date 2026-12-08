@@ -1,0 +1,23 @@
+alpha = 4.287  marginal tail check: ['4.86e-02/4.88e-02', '1.39e-02/1.39e-02', '2.20e-03/2.21e-03', '3.36e-04/3.49e-04', '6.15e-05/6.85e-05', '6.95e-06/9.50e-06', '1.22e-06/5.00e-07', '1.37e-07/0.00e+00']
+seed 0: Hill alpha 4.311 (k=1414), v0 6.63, log-density jump at v0 +0.030, counts above t [96248, 27685, 4380, 632, 97, 13, 2, 0]
+oracle   seed 0: loss nan  KL -0.0000  beta 1.71  median rho_t [1. 1. 1. 1. 1. 1. 1. 1.]  (4s)
+cosine   seed 0: loss 6.876  KL 0.0001  beta nan  median rho_t [ 1.01  0.97  0.8   0.88  1.3   2.52  4.59 10.22]  (38s)
+tanh     seed 0: loss 6.876  KL 0.0001  beta nan  median rho_t [ 1.01  1.    1.01  1.27  2.05  4.61  9.14 21.78]  (34s)
+l2       seed 0: loss 6.876  KL 0.0001  beta nan  median rho_t [1.02e+00 1.01e+00 9.98e-01 8.17e-01 3.31e-01 9.93e-03 1.28e-05 1.50e-14]  (48s)
+logtail  seed 0: loss 6.876  KL 0.0001  beta 0.08  median rho_t [1.02 1.   0.95 0.94 1.03 1.37 1.95 3.5 ]  (36s)
+tkernel  seed 0: loss 6.877  KL 0.0003  beta 5.83  median rho_t [1.04 1.   0.74 0.37 0.15 0.04 0.01 0.  ]  (66s)
+tied     seed 0: loss 6.877  KL 0.0002  beta 1.88  median rho_t [1.01 1.01 0.93 0.97 0.96 0.9  0.84 0.77]  (58s)
+seed 1: Hill alpha 4.013 (k=1414), v0 6.69, log-density jump at v0 +0.038, counts above t [97070, 28107, 4429, 685, 134, 26, 8, 0]
+cosine   seed 1: loss 6.864  KL 0.0001  beta nan  median rho_t [1.   0.98 0.72 0.61 0.82 1.5  2.67 5.89]  (35s)
+tanh     seed 1: loss 6.864  KL 0.0000  beta nan  median rho_t [ 0.99  0.99  1.01  1.04  1.26  2.56  5.03 11.99]  (32s)
+l2       seed 1: loss 6.865  KL 0.0001  beta nan  median rho_t [9.98e-01 9.70e-01 8.27e-01 4.49e-01 8.19e-02 1.74e-04 1.04e-09 4.46e-26]  (52s)
+logtail  seed 1: loss 6.864  KL 0.0001  beta 0.29  median rho_t [0.99 0.96 0.85 0.74 0.7  0.79 1.   1.53]  (91s)
+tkernel  seed 1: loss 6.863  KL 0.0004  beta 5.70  median rho_t [1.04 1.   0.73 0.37 0.15 0.04 0.01 0.  ]  (67s)
+tied     seed 1: loss 6.863  KL 0.0002  beta 2.35  median rho_t [1.01 0.98 0.95 0.8  0.67 0.49 0.38 0.28]  (71s)
+seed 2: Hill alpha 4.133 (k=1414), v0 6.73, log-density jump at v0 -0.017, counts above t [97409, 28076, 4532, 689, 135, 11, 0, 0]
+cosine   seed 2: loss 6.878  KL 0.0001  beta nan  median rho_t [1.   0.97 0.76 0.82 1.22 2.41 4.43 9.97]  (36s)
+tanh     seed 2: loss 6.878  KL 0.0000  beta nan  median rho_t [ 1.    0.99  0.98  1.04  1.39  2.71  5.18 12.2 ]  (32s)
+l2       seed 2: loss 6.878  KL 0.0001  beta nan  median rho_t [9.95e-01 9.70e-01 8.35e-01 4.27e-01 7.61e-02 2.45e-04 6.40e-09 4.73e-23]  (46s)
+logtail  seed 2: loss 6.878  KL 0.0004  beta 0.88  median rho_t [0.99 1.01 1.09 1.24 1.4  1.73 2.16 2.99]  (34s)
+tkernel  seed 2: loss 6.878  KL 0.0004  beta 5.76  median rho_t [1.04 1.   0.72 0.35 0.14 0.03 0.01 0.  ]  (66s)
+tied     seed 2: loss 6.878  KL 0.0002  beta 2.06  median rho_t [1.01 0.98 0.98 0.88 0.81 0.69 0.6  0.51]  (59s)

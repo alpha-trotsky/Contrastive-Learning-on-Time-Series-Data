@@ -94,8 +94,9 @@
  we show that the tail of the model is the tail of the marginal multiplied by
  a direction-dependent constant, the \emph{tail amplification} of the score.
  Such a forecast has the tail index of climatology for every past, whereas on
- heavy-tailed processes with a random scale the true conditional gains one
- unit of tail index per observed coordinate of the past. A finite bank hides
+ elliptical heavy-tailed data the true conditional gains one unit of tail
+ index per observed coordinate of the past, and on a GARCH process the gap
+ between the tail indices of its innovations and of its volatility. A finite bank hides
  the defect: the weight that the forecast places on a set of extreme futures
  grows linearly in the bank size $N$ until $N$ reaches the tail amplification
  $A$ and is constant thereafter, a $\min(N,A)$ law, and over the same range
@@ -107,8 +108,19 @@
  and, since the Kullback--Leibler divergence charges a misplaced plateau for
  its mass while the energy distance charges for mass times distance, a
  training loss built from the energy score of the bank forecast itself.
- Numerical experiments on synthetic and real time series confirm the
- predictions.
+ Beyond elliptical data, we characterize universal approximation with the
+ right tail in the Hilbert projective metric, which bounds the over-forecast
+ factor of every event at once: a two-tower score with a logarithmic tail
+ term whose decay rate is represented exactly, plus a residual on the
+ radially compactified future, approximates the log density ratio uniformly
+ over compact sets of pasts if and only if the data are tail-regular, and
+ sums of Student-$t$ kernels do so globally for location--scale data,
+ including every GARCH(1,1) process with Student-$t$ innovations. Bounded
+ pasts force the decay rate to vanish. Numerical experiments on synthetic and
+ real time series confirm the predictions; on simulated GARCH data, saturating
+ scores over-forecast extremes at the predicted rate, and contrastive
+ training recovers the decay rate only when the architecture ties the tail
+ of the score to its bulk.
 \end{abstract}
 
 \noindent\textbf{Keywords:} Contrastive Learning, CLIP, Probabilistic
@@ -291,13 +303,31 @@ organization:
        mass times distance (\Cref{prop:klvsenergy}), which motivates a
        training loss built from the bank forecast itself
        (\Cref{prop:bankenergy}).
+ \item \emph{Universal approximation with the right tail} (\Cref{sec:universal}).
+       We measure approximation in the Hilbert projective metric, which
+       bounds the over-forecast factor of every event, the KL divergence, the
+       energy distance and the effective sample size at once. We prove that
+       a two-tower score with an exact logarithmic tail term and a residual on
+       the radially compactified future is universal in this metric, on
+       compact sets of pasts and on the whole future space, if and only if
+       the log density ratio is tail-regular (\Cref{thm:localuniv}); that
+       sums of Student-$t$ kernels are universal on the whole space for
+       location--scale data (\Cref{thm:globaluniv}); that bounded pasts
+       force the decay rate to vanish (\Cref{prop:massbalance}); and that
+       location--scale data have decay rate $(n-\alpha)_{+}$, where $n$ and
+       $\alpha$ are the tail indices of the noise and of the scale, which is
+       positive for every GARCH(1,1) process with Student-$t$ innovations
+       (\Cref{prop:decayrate,cor:garch}).
  \item \emph{Numerical experiments} (\Cref{sec:experiments}).
        On synthetic Gaussian, heavy-tailed, warped and bimodal processes, and
        on real weather and financial data, we confirm the loss invariance for
        flexible encoders, the failure of unbounded scores on heavy tails, the
        $\min(N,A)$ law and the turnaround of saturating scores as the bank
        grows, the benefit of scores with a logarithmic tail, and the effect
-       of training with the bank energy loss.
+       of training with the bank energy loss. On simulated GARCH data we
+       confirm the predicted over-forecast rate of saturating scores and
+       find that contrastive training identifies the decay rate only when
+       the architecture ties it to the bulk of the data.
 \end{enumerate}
 \Cref{sec:conclusion} concludes and discusses open directions.
 Proofs are collected in \Cref{app:proofs}.
@@ -755,7 +785,9 @@ outside compact sets, since
 $\indicator_{\KK}\IP{f}{g}=\IP{\indicator_{\KK_u}f}{\indicator_{\KK_v}g}$.
 Standard neural encoders do not vanish. In this section we show that the tail
 condition is not a convenience of the proof: without it the model need not
-exist, and the bank forecast collapses.
+exist, and the bank forecast collapses. \Cref{sec:universal} gives the
+positive counterpart, approximation on the whole future space with the right
+tail and without truncation.
 
 \subsection{Admissibility}
 \label{ssec:admissibility}
@@ -1106,7 +1138,14 @@ Each observed coordinate of the past raises the tail index of the conditional
 by one: an extreme future is far less likely after an ordinary past than it is
 a priori, and $\log r$ records this by decreasing like $-d_u\log\abs{v}$. The
 same computation applies to any Gaussian scale mixture whose mixing density is
-regularly varying, the standard model of volatility clustering.
+regularly varying, the standard model of volatility clustering. Two
+qualifications are proved in \Cref{sec:universal}. The lightening needs
+unbounded pasts: if the pasts are bounded, a set of pasts of positive
+probability has $\beta=0$ (\Cref{prop:massbalance}). And the count of
+coordinates is specific to elliptical data: for location--scale data the
+rate is $\beta=(n-\alpha)_{+}$, the gap between the tail indices of the noise
+and of the conditional scale (\Cref{prop:decayrate}), which need not be an
+integer; for a typical GARCH(1,1) process it is $1.71$ (\Cref{cor:garch}).
 
 \begin{corollary}[No Standard Score Has the Right Tail]
  \label{cor:trichotomy}
@@ -1864,11 +1903,589 @@ in \Cref{ssec:dimsweep}.
 \end{enumerate}
 
 % ===========================================================================
+\section{Universal Approximation with the Right Tail}
+\label{sec:universal}
+% ===========================================================================
+
+\Cref{sec:tails} shows which scores get the tail of the forecast wrong. This
+section gives the positive counterpart: score families that approximate the
+log density ratio on a non-compact domain in a sense that includes the tails,
+and a characterization of the data for which this is possible. The non-compact
+result of \cite[Thm.~3.3]{stuart2026expressivity} is universal in KL, but it
+truncates the score outside a compact set, so its approximants have the tail
+of the marginal (\Cref{cor:tailindex}(ii)); that this costs little in KL is
+\Cref{prop:klblind}. A statement about tails therefore needs a stronger
+yardstick than KL. We use the Hilbert projective metric
+(\Cref{ssec:hilbert}), prove a characterization of universality in this
+metric that is local in the past and global in the future
+(\Cref{ssec:local}), show that bounded pasts force the logarithmic decay rate
+to vanish (\Cref{ssec:massbalance}), describe what is left when the
+assumptions on the rays are weakened (\Cref{ssec:weaker}), prove a result
+that is global on both sides for location--scale data
+(\Cref{ssec:global}), and identify the decay rate for such data, including
+GARCH processes (\Cref{ssec:whichdata}). Proofs are in \Cref{app:universal}.
+Throughout, $\phi(v)\define v/(1+\abs{v})$ maps $\RR^{d_v}$ homeomorphically
+onto the open unit ball $\mathbb{B}$, whose closure is $\bar{\mathbb B}$, and
+$S$ is the unit sphere of $\RR^{d_v}$.
+
+\subsection{The Hilbert Metric}
+\label{ssec:hilbert}
+
+\begin{definition}[Hilbert Distance]
+ \label{def:hilbert}
+ For mutually absolutely continuous probability measures $p,q$, let
+ \begin{equation*}
+  d_H(p,q)\define\operatorname*{ess\,sup}\log\frac{\Dd q}{\Dd p}-\operatorname*{ess\,inf}\log\frac{\Dd q}{\Dd p}\in[0,\infty].
+ \end{equation*}
+\end{definition}
+
+This is Hilbert's projective metric \cite{birkhoff1957extensions} restricted
+to probability densities. For a score it is the oscillation of the error of
+the score, and it controls every quantity of interest at once.
+
+\begin{lemma}[Hilbert Control]
+ \label{lem:hilbert}
+ Let $d_H(p,q)=\delta<\infty$.
+ \begin{enumerate}[label=(\roman*)]
+  \item $e^{-\delta}\le q(B)/p(B)\le e^{\delta}$ for every Borel set $B$ with
+        $p(B)>0$.
+  \item $\KL{p}{q}\le\min\{\delta,\tfrac12\delta^{2}e^{\delta}\}$.
+  \item If $\E_p\abs{X}<\infty$, then
+        $\DE(p,q)\le(e^{\delta}-1)^{2}\,\E_p\abs{X-X'}$.
+  \item For a score $s$ and a past $u$, if
+        $\operatorname{osc}_v[s(u,\cdot)-\log r(u,\cdot)]<\infty$, where the
+        oscillation is the $\mu_v$-essential one, then $Z(u)<\infty$ and
+        \begin{equation*}
+         d_H\bigl(\nu^{s}_{v\vert u}(\cdot\vert u),\mu_{v\vert u}(\cdot\vert u)\bigr)
+         =\operatorname{osc}_v\bigl[s(u,\cdot)-\log r(u,\cdot)\bigr].
+        \end{equation*}
+        Likewise $d_H(\nu^{s},\mu)=\operatorname{osc}_{u,v}(s-\log r)$, and the
+        reverse conditional is controlled by $\operatorname{osc}_u$.
+  \item In the setting of (iv), the effective sample size of the bank
+        forecast of \Cref{thm:bank} satisfies
+        $\lim_{N\to\infty}\ESS/N\ge e^{-2\delta}/\E_{\mu_v}[r(u,\cdot)^{2}]$.
+ \end{enumerate}
+\end{lemma}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+By (i), applied to $B=\{\abs{v}>t,\ v/\abs{v}\in C\}$, a forecast within
+Hilbert distance $\delta$ of the truth has the right tail index, the right
+angular measure and the right tail constants up to $e^{\pm\delta}$, at
+\emph{every} threshold $t$; in particular the over-forecast factor
+$\varrho_t(u)$ of \Cref{cor:trichotomy} lies in $[e^{-\delta},e^{\delta}]$
+for all $t$. By (ii) and (iii) the Hilbert distance dominates both
+divergences that \Cref{prop:klblind,prop:klvsenergy} show to disagree. We call
+a family $\mathcal S$ \emph{$d_H$-universal on a set $K$ of pasts} if
+$\inf_{s\in\mathcal S}\sup_{u\in K}d_H(\nu^{s}_{v\vert u},\mu_{v\vert u})=0$.
+By (iv), this is uniform approximation of $\log r$ up to a function of the
+past.
+
+\subsection{Local in the Past, Global in the Future}
+\label{ssec:local}
+
+The following proposition states what any architecture must contain to be
+uniformly universal on a non-compact space.
+
+\begin{proposition}[Closure on a Compactification]
+ \label{prop:closure}
+ Let $X$ be a set, $\iota:X\to\KK$ a map with dense image into a compact
+ Hausdorff space, $\mathcal R\subseteq C(\KK)$ uniformly dense, and $D$ a
+ finite-dimensional space of real functions on $X$. Then for $F:X\to\RR$,
+ \begin{equation*}
+  \inf_{d\in D,\ a\in\mathcal R}\ \sup_{X}\abs{F-d-a\circ\iota}=0
+  \quad\Longleftrightarrow\quad F\in D+C(\KK)\circ\iota .
+ \end{equation*}
+\end{proposition}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+The divergent part of the target must be represented \emph{exactly} by $D$,
+and what remains must extend continuously to a compactification on which the
+residual encoders are dense. Every assumption on the data below therefore has
+a matching architectural component, and a missing component is an
+obstruction, not a gap in a proof.
+
+\begin{assumption}[Tail Regularity on a Set of Pasts]
+ \label{ass:tailregular}
+ Let $K\subseteq\UU$ be compact and let $\mu_v$ have a positive density. The
+ density ratio has a version with $\log r$ continuous on $K\times\RR^{d_v}$,
+ and there are $\beta\in C(K)$ and $\ell^{\star}\in C(K\times S)$ such that
+ \begin{equation}
+  \sup_{u\in K,\ \theta\in S}\bigl\lvert\log r(u,t\theta)+\beta(u)\log t-\ell^{\star}(u,\theta)\bigr\rvert\xrightarrow[t\to\infty]{}0 .
+  \label{eq:tailregular}
+ \end{equation}
+\end{assumption}
+
+This is the ray-profile condition of \Cref{def:profile}, imposed on the
+truth and made uniform over $K$. By \Cref{lem:tprocess} and the continuity in
+$u$ of the terms in its proof, jointly elliptical Student-$t$ data satisfy it
+on every compact $K$, with the constant $\beta=d_u$.
+
+\begin{lemma}[Compactification]
+ \label{lem:compactify}
+ \Cref{ass:tailregular} holds if and only if
+ $R(u,v)\define\log r(u,v)+\beta(u)\log(1+\abs{v})$, pulled back along
+ $(u,v)\mapsto(u,\phi(v))$, extends to a continuous function on
+ $K\times\bar{\mathbb B}$. The boundary values are $\ell^{\star}$.
+\end{lemma}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+For a finite-dimensional space $\mathcal B\subseteq C(K)$ of past heads, for
+instance the constants, consider the two-tower family
+\begin{equation}
+ \mathcal S_{\mathcal B}\define\Bigl\{\,-b(u)\log(1+\abs{v})+\IP{\tilde f(u)}{\tilde g(\phi(v))}\;:\;b\in\mathcal B,\ \tilde f,\tilde g\ \text{MLPs of any width and any }d_z\Bigr\},
+ \label{eq:logtailfamily}
+\end{equation}
+with a continuous non-polynomial activation \cite{leshno1993multilayer}. It is
+an inner product of the past embedding $(b(u),\tilde f(u))$ with the future
+embedding $(-\log(1+\abs{v}),\tilde g(\phi(v)))$: a logarithmic tail term and
+a residual that sees the future through its radial compactification.
+
+\begin{theorem}[Universality with Tail Control, Local in the Past]
+ \label{thm:localuniv}
+ Let $K\subseteq\UU$ be compact, let $\mu_v$ have a positive density, and
+ let $\log r$ be continuous on $K\times\RR^{d_v}$. The following are
+ equivalent.
+ \begin{enumerate}[label=(\roman*)]
+  \item $\mathcal S_{\mathcal B}$ is $d_H$-universal on $K$.
+  \item \Cref{ass:tailregular} holds with $\beta\in\mathcal B$.
+ \end{enumerate}
+ If they hold, then for every $\epsilon>0$ there is
+ $s\in\mathcal S_{\mathcal B}$ such that for every $u\in K$ and every Borel
+ set $B$ with $\mu_{v\vert u}(B\vert u)>0$,
+ \begin{equation*}
+  e^{-\epsilon}\le\frac{\nu^{s}_{v\vert u}(B\vert u)}{\mu_{v\vert u}(B\vert u)}\le e^{\epsilon},
+  \qquad\KL{\mu_{v\vert u}}{\nu^{s}_{v\vert u}}\le\min\{\epsilon,\tfrac12\epsilon^{2}e^{\epsilon}\},
+ \end{equation*}
+ and the energy distance and the effective sample size satisfy the bounds of
+ \Cref{lem:hilbert}.
+\end{theorem}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+Two features distinguish this from KL universality. It is an equivalence:
+with this architecture, tail regularity and an exactly represented decay rate
+are necessary. And it controls every event, so the forecast has the tail
+index of the truth and, up to $e^{\pm\epsilon}$, its tail constants, which no
+saturating, coercive or truncated score achieves when $\beta(u)>0$
+(\Cref{prop:separation} below). The past enters only through a compact set;
+the next corollary removes this restriction for the one-way loss.
+
+\begin{corollary}[The Full One-Way Loss]
+ \label{cor:fulloneway}
+ Let $\UU=\RR^{d_u}$, let \Cref{ass:tailregular} hold on every ball
+ $K_R=\{\abs{u}\le R\}$ with the same constant $\beta$, and let
+ $M(u)\define\operatorname{osc}_v[\log r(u,v)+\beta\log(1+\abs{v})]$ satisfy
+ $\E_{\mu_u}M<\infty$ and $\sup_{\abs{u}=R}M(u)\,\mu_u(\abs{u}>R)\to0$ as
+ $R\to\infty$. Then for every $\epsilon>0$ there is $s\in\mathcal S_{\{\mathrm{const}\}}$,
+ with $\tilde f$ composed with the radial retraction onto some ball $K_R$,
+ such that $\Jvu(s)\le\epsilon$ and the Hilbert control of
+ \Cref{thm:localuniv} holds on $K_R$.
+\end{corollary}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+For jointly elliptical Student-$t$ data, $M(u)=O(\log(1+\abs{u}))$ and
+$\mu_u(\abs{u}>R)$ decays like $R^{-\nu}$, so \Cref{cor:fulloneway} applies:
+a single learned scalar times $-\log(1+\abs{v})$, plus a compactified
+residual, drives the one-way loss to zero while keeping the tail of the
+forecast exact up to $e^{\pm\epsilon}$ on any prescribed ball of pasts.
+
+\subsection{Bounded Pasts Force a Saturating Truth}
+\label{ssec:massbalance}
+
+One might hope to state \Cref{thm:localuniv} for data whose pasts are
+themselves bounded. The decay of $\log r$ then disappears, for every $u$ in a
+set of positive probability.
+
+\begin{proposition}[Mass Balance]
+ \label{prop:massbalance}
+ Let $\mu$ satisfy \Cref{ass:data} and let $\mu_v$ have a positive density.
+ \begin{enumerate}[label=(\roman*)]
+  \item $\int r(u,v)\,\mu_u(\Dd u)=1$ for $\mu_v$-almost every $v$.
+  \item Suppose $\mu_u(K)=1$ for a set $K$ on which $\log r$ is continuous
+        and the convergence \eqref{eq:tailregular} holds uniformly, with
+        $\beta$ measurable and $\ell^{\star}$ bounded and continuous in
+        $\theta$. Then $\beta\ge0$ $\mu_u$-almost everywhere and, for every
+        $\theta\in S$,
+        \begin{equation*}
+         \int_{\{\beta=0\}}e^{\ell^{\star}(u,\theta)}\,\mu_u(\Dd u)=1,
+         \qquad\text{so}\quad\mu_u(\beta=0)\ge e^{-\sup\ell^{\star}}>0 .
+        \end{equation*}
+ \end{enumerate}
+\end{proposition}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+If the pasts are bounded and the data are tail-regular, a set of pasts of
+positive probability therefore has $\beta=0$, and these pasts carry the
+entire tail of the marginal. On them the truth is saturating, so the
+separation of \Cref{cor:trichotomy} fails there, and a constant decay rate
+must vanish. \Cref{lem:tprocess} escapes this only because the convergence is
+not uniform over $u\in\RR^{d_u}$: the integral in (i) is carried by pasts with
+$\abs{u}$ of the order of $t$. The lightening of the tail by the past is a
+phenomenon of \emph{unbounded pasts}: extreme futures are explained by
+extreme pasts. Numerically, the bivariate Student-$t$ distribution with
+$\nu=3$ and correlation $0.6$ has $\log r(0.5,v)+\log v\to-0.019$, so
+$\beta=1$, whereas after restricting the past to $\abs{u}\le2$ the density
+ratio levels off at $\log r(0.5,v)\to-0.375$, so $\beta=0$. This is why
+\Cref{thm:localuniv} is stated for data with unbounded pasts and uniformity
+over a compact set of them.
+
+\subsection{Weaker Ray Conditions}
+\label{ssec:weaker}
+
+If the decay rate is only approximated, or the ray limits in
+\eqref{eq:tailregular} fail to exist, the guarantee degrades from the tail
+constants to the tail index. Let $\psi(v)\define1+\log(1+\abs{v})$.
+
+\begin{proposition}[Approximate Decay Rate: Right Index, Wrong Constants]
+ \label{prop:index}
+ Let $K$ be compact, $\log r$ continuous on $K\times\RR^{d_v}$, and suppose
+ there are $\beta\in C(K)$ and a function $c$ on $K$ with
+ \begin{equation}
+  \sup_{u\in K}\bigl\lvert\log r(u,v)+\beta(u)\log(1+\abs{v})-c(u)\bigr\rvert=o\bigl(\log\abs{v}\bigr)\qquad(\abs{v}\to\infty).
+  \label{eq:indexregular}
+ \end{equation}
+ Then for every $\epsilon>0$ there are MLPs $b,\tilde f,\tilde g$ and a
+ continuous $c'$ such that
+ $s=-b(u)\log(1+\abs{v})+\IP{\tilde f(u)}{\tilde g(\phi(v))}$ satisfies
+ $\abs{s-\log r-c'(u)}\le\epsilon\,\psi(v)$ on $K\times\RR^{d_v}$. If, for
+ some $u\in K$, $\mu_{v\vert u}$ is regularly varying with index
+ $\kappa>\epsilon$, then $Z(u)<\infty$ and
+ $\abs{\log\varrho_t(u)}\le\epsilon\log t+C(u,\epsilon)$ for $t\ge1$: the
+ forecast has a tail index within $\epsilon$ of the truth.
+\end{proposition}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+This is universality in the weighted space with weight $\psi$, in the sense
+of \cite{cuchiero2023global}. Two features of the proof are instructive.
+First, the residual may be truncated to a compact set at no cost, exactly as
+in \cite[Thm.~3.3]{stuart2026expressivity}, because the weight absorbs the
+truncation error; what can never be truncated is the logarithmic term.
+Second, an error $\delta$ in the coefficient $b$ multiplies the unbounded
+feature $\log(1+\abs{v})$, so it changes the tail index by $\delta$ and the
+Hilbert distance becomes infinite. \Cref{tab:universality} summarizes which
+assumption buys which guarantee; by \Cref{prop:closure}, each row is a
+characterization for the stated architecture.
+
+\begin{table}[ht]
+ \centering
+ \small
+ \begin{tabular}{>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{4.4cm}}
+  \toprule
+  assumption on $\log r$ & architecture & guarantee \\
+  \midrule
+  continuity & truncated score \cite{stuart2026expressivity} & KL, on compact sets of pasts \\
+  \eqref{eq:indexregular}: $-\beta(u)\log\abs{v}+o(\log\abs{v})$ & MLP head $b(u)$, residual & tail \emph{index} within $\epsilon$ (\Cref{prop:index}) \\
+  \Cref{ass:tailregular} with $\beta$ exactly in $\mathcal B$ & \eqref{eq:logtailfamily} & $d_H\le\epsilon$: tail \emph{constants} on every event (\Cref{thm:localuniv}) \\
+  location--scale data (\Cref{ass:locscale}) & Student-$t$ kernels \eqref{eq:tkernelfamily} & $d_H\le\epsilon$ globally, all four losses (\Cref{thm:globaluniv}) \\
+  \bottomrule
+ \end{tabular}
+ \caption{What each assumption on the data buys, on a non-compact future
+  space.}
+ \label{tab:universality}
+\end{table}
+
+\begin{remark}[Exact Coefficients, and Why Heavy Tails Help]
+ \label{rem:exactcoef}
+ By \Cref{prop:closure}, the coefficient of every divergent feature must be
+ exact. For heavy tails the only divergent feature is
+ $\log(1+\abs{v})$, and the location and scale of the forecast enter the
+ Student-$t$ kernels of \Cref{ssec:global} inside a logarithm, where an
+ error changes the score by a bounded amount. For light tails the
+ location itself multiplies a divergent feature: if
+ $v\vert u\sim N(m(u),\sigma^{2})$ and $s=-\abs{v-\hat m(u)}^{2}/2\sigma^{2}+h(v)$
+ for any future-only $h$, then $s-\log r$ contains
+ $\IP{v}{\hat m(u)-m(u)}/\sigma^{2}$, so two pasts with different errors
+ $\hat m-m$ cannot both have finite Hilbert distance. A slightly
+ mis-centred Gaussian has relative error $e^{\delta t}$ in its far tail.
+ Approximate tail control relative to the truth is thus a property of
+ polynomial tails.
+\end{remark}
+
+\subsection{Separation}
+\label{ssec:separation}
+
+\begin{proposition}[No Standard Score Has the Right Tail, General Data]
+ \label{prop:separation}
+ Fix $u$. Let $\mu_v$ satisfy \Cref{ass:rv} with index $\nu$, and let
+ $\log r(u,\cdot)$ have log-decay rate $\beta(u)\ge0$ and a bounded profile
+ $\ell^{\star}(u,\cdot)$ in the sense of \Cref{def:profile}, as under
+ \Cref{ass:tailregular}. Let $s$ have log-decay rate $\beta_s$ and
+ amplification $\bar A_s(u)\in(0,\infty)$. Then
+ \begin{equation*}
+  \varrho_t(u)\sim\frac{(\nu+\beta(u))\,\bar A_s(u)}{(\nu+\beta_s)\int_{S}e^{\ell^{\star}(u,\theta)}\Lambda(\Dd\theta)}\;t^{\beta(u)-\beta_s}.
+ \end{equation*}
+ A saturating score over-forecasts at the rate $t^{\beta(u)}$, a coercive
+ score has $\varrho_t(u)\to0$, a score with $\sup_vs(u,v)=\infty$ has infinite
+ Hilbert distance, and $d_H<\infty$ requires $\beta_s=\beta(u)$ and
+ $s(u,\cdot)-\log r(u,\cdot)$ bounded.
+\end{proposition}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+This extends \Cref{cor:trichotomy} from elliptical data to every
+tail-regular past. By \Cref{prop:massbalance} it is non-trivial only for
+data with unbounded pasts.
+
+\subsection{Global Universality for Location--Scale Data}
+\label{ssec:global}
+
+\Cref{thm:localuniv} is uniform over a compact set of pasts. To be uniform
+over all of $\UU\times\VV$, which the two-way and joint losses require, the
+architecture must follow the extreme futures that extreme pasts explain. For
+location--scale data this is achieved by sums of Student-$t$ kernels, which
+generalize the log-quadratic family of \Cref{prop:logquad}.
+
+\begin{assumption}[Location--Scale Data]
+ \label{ass:locscale}
+ $\UU=\RR^{d_u}$ with any past law $\mu_u$, and
+ $v=m(u)+\sigma(u)A\varepsilon$, where $\varepsilon$ is independent of $u$,
+ $A$ is invertible, and $m$ and $\sigma>0$ are continuous. Moreover:
+ \begin{enumerate}[label=(L\arabic*),ref=L\arabic*]
+  \item \label{L1} $\varepsilon$ has a spherical density $e^{F(\abs{z}^{2})}$
+        with $F$ continuous and
+        $F(x)+\tfrac{n+d_v}{2}\log(1+x)\to F_\infty\in\RR$ as $x\to\infty$,
+        for some $n>0$. Student-$t_n$ noise has
+        $F(x)=c-\tfrac{n+d_v}{2}\log(1+x/n)$.
+  \item \label{L2} The marginal density $p_v$ is continuous, positive and
+        tail-regular: for some $\gamma$, $\log p_v+\gamma\log(1+\abs{v})$
+        extends continuously to $\bar{\mathbb B}$ through $\phi$.
+  \item \label{L3} For every $\eta>0$ the past encoders contain
+        $(\hat m,\hat\sigma)$ with $\abs{\hat m-m}\le\eta\sigma$ and
+        $\abs{\hat\sigma-\sigma}\le\eta\sigma$ on all of $\RR^{d_u}$.
+ \end{enumerate}
+\end{assumption}
+
+Condition \ref{L2} concerns the future alone, and when $m\equiv0$,
+\Cref{lem:breimandensity} below derives it from the law of $\sigma(u)$. Condition \ref{L3} asks for
+accuracy relative to the conditional scale.
+
+\begin{lemma}[Relative Accuracy from Compactified Encoders]
+ \label{lem:relative}
+ If there is a continuous $w\ge1$ with $\sigma\ge c_\sigma w$ and
+ $(m,\sigma)/w$ extending continuously to $\bar{\mathbb B}$ through $\phi$,
+ then $\hat m=w\cdot\tilde m\circ\phi$ and $\hat\sigma=w\cdot\tilde\sigma\circ\phi$,
+ with MLPs $\tilde m,\tilde\sigma$, satisfy \ref{L3}.
+\end{lemma}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+For elliptical Student-$t$ data and for GARCH processes, $w=1+\abs{u}$ works.
+
+\begin{lemma}[Student-$t$ Kernels Are Dense among Logarithmic Profiles]
+ \label{lem:kernels}
+ The span of $\{1\}\cup\{\log(1+\gamma w):\abs{\gamma}<1\}$ is uniformly dense
+ in $C[0,1]$.
+\end{lemma}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+For a learned linear future encoder $B$ and scales $c_k>0$, write
+$G(v)\define(Bv,0)$ and $F_k(u)\define(B\hat m(u),\hat\sigma(u)/\sqrt{c_k})$,
+and consider
+\begin{equation}
+ s(u,v)=\sum_{k=0}^{K}a_k\log\abs{F_k(u)-G(v)}^{2}+b\log\hat\sigma(u)+\gamma\log(1+\abs{v})+\hat\rho(\phi(v)),
+ \label{eq:tkernelfamily}
+\end{equation}
+with an MLP $\hat\rho$. Each term of the sum is the Student-$t$ kernel score
+\eqref{eq:tkernel}, a two-tower $L^{2}$ distance inside a logarithm, with a
+linear future encoder; the theorem below takes $B=A^{-1}$.
+
+\begin{theorem}[Universality with Tail Control, Global]
+ \label{thm:globaluniv}
+ Let \Cref{ass:locscale} hold.
+ \begin{enumerate}[label=(\roman*)]
+  \item If $\varepsilon\sim t_n$, $B=A^{-1}$ and $F=(A^{-1}m,\sqrt n\,\sigma)$, then
+        exactly
+        \begin{equation*}
+         \log r(u,v)=\mathrm{const}+n\log\sigma(u)-\frac{n+d_v}{2}\log\abs{F(u)-G(v)}^{2}-\log p_v(v).
+        \end{equation*}
+  \item For every $\epsilon>0$ the family \eqref{eq:tkernelfamily} contains a
+        score with
+        $\sup_{u\in\RR^{d_u},\,v\in\RR^{d_v}}\abs{s-\log r-\mathrm{const}}\le\epsilon$.
+        Hence $d_H\le2\epsilon$ for the forecast at every past, for the
+        reverse conditional at every future, and for the joint model;
+        $\Jvu$, $\Juv$ and $\Jjoint$ are at most
+        $\min\{2\epsilon,2\epsilon^{2}e^{2\epsilon}\}$, and $\Jtwo$ is at
+        most $\lambda_u+\lambda_v$ times this.
+ \end{enumerate}
+\end{theorem}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+Jointly elliptical Student-$t$ data satisfy \Cref{ass:locscale} with $m=Ku$,
+$\sigma^{2}=(\nu+q_u)/(\nu+d_u)$, $A=\Sigma_{v\vert u}^{1/2}$ and $n=\nu+d_u$
+(proof of \Cref{lem:tprocess}), so part (i) recovers \Cref{prop:logquad} in a
+different two-tower form, with the scale of the past moved into the norm of
+the past embedding. Part (ii) extends it to nonlinear, heteroskedastic
+location--scale data with any noise whose log-density decays logarithmically,
+and to every past law. The architecture has a limitation that is
+instructive. In the standardized variable $z=(v-m)/\sigma$, Student-$t$
+kernels with a common linear future encoder produce a tail profile that is
+constant in the direction of $z$, and with several linear future encoders
+$B_k$ a profile $\sum_ka_k\log\abs{B_k\theta}^{2}$, which is even in
+$\theta$. Noise with skewed tail constants is therefore not reached globally
+in $u$ by this family, although it is reached locally by
+\Cref{thm:localuniv}; whether some two-tower family reaches it globally is
+open.
+
+\subsection{Which Data Have a Logarithmic Tail}
+\label{ssec:whichdata}
+
+For location--scale data the decay rate can be computed. The marginal of the
+future is a scale mixture, and its tail is governed by the heavier of the
+noise and the scale.
+
+\begin{lemma}[A Density Version of Breiman's Lemma]
+ \label{lem:breimandensity}
+ Let $v=\sigma A\varepsilon$ in $\RR^{d_v}$ with $A$ invertible and
+ $\sigma\ge\sigma_0>0$ independent of $\varepsilon$, and let $\varepsilon$
+ have a continuous, bounded, positive density $p_\varepsilon$. Then $p_v$ is
+ continuous and positive.
+ \begin{enumerate}[label=(\roman*)]
+  \item If $\mathbb{P}(\sigma>s)\sim c\,s^{-\alpha}$ with $c>0$, and
+        $\abs{z}^{n+d_v}p_\varepsilon(z)$ is bounded with $n>\alpha$, then,
+        uniformly as $t\to\infty$ and $\theta'\to\theta\in S$,
+        \begin{equation*}
+         t^{\alpha+d_v}\,p_v(t\theta')\;\longrightarrow\;\lambda(\theta)\define\frac{c\,\alpha}{\abs{\det A}}\int_0^\infty y^{\alpha+d_v-1}\,p_\varepsilon\bigl(yA^{-1}\theta\bigr)\,\Dd y\in(0,\infty).
+        \end{equation*}
+  \item If $\E\sigma^{n}<\infty$ and $\abs{z}^{n+d_v}p_\varepsilon(z)\to h(z/\abs{z})$
+        uniformly, with $h$ continuous and positive, then
+        $t^{n+d_v}p_v(t\theta')\to\E[\sigma^{n}]\,h(\hat\theta)\,\abs{A^{-1}\theta}^{-(n+d_v)}/\abs{\det A}$,
+        where $\hat\theta=A^{-1}\theta/\abs{A^{-1}\theta}$.
+ \end{enumerate}
+\end{lemma}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+The distributional statement $\mathbb{P}(\abs{v}>t)\sim\E\abs{A\varepsilon}^{\alpha}\,\mathbb{P}(\sigma>t)$
+is Breiman's lemma \cite{breiman1965some}. The density version needs only
+the distributional tail of $\sigma$, because the density of the noise does
+the smoothing; this is what makes it applicable to GARCH processes, for
+which only the distributional tail of the volatility is known.
+
+\begin{proposition}[The Decay Rate of Location--Scale Data]
+ \label{prop:decayrate}
+ Let \Cref{ass:locscale}\ref{L1} hold with $m\equiv0$, let $p_\varepsilon$ be
+ bounded, and let $\sigma(u)\ge\sigma_0>0$ have, under $\mu_u$, a tail
+ $\mathbb{P}(\sigma(u)>s)\sim c\,s^{-\alpha}$. Then \ref{L2} holds, and
+ $\log r$ satisfies \Cref{ass:tailregular} on every compact $K$ with the
+ constant decay rate
+ \begin{equation*}
+  \beta=(n-\alpha)_{+}\qquad(n\neq\alpha).
+ \end{equation*}
+ The true conditional has tail index $n$ and the marginal has tail index
+ $\min(n,\alpha)$.
+\end{proposition}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+The past lightens the tail exactly when the conditional scale is heavier
+tailed than the noise, that is, when the past carries information about the
+size of extreme futures. Elliptical Student-$t$ data have $n=\nu+d_u$ and
+$\alpha=\nu$, so the formula gives $\beta=d_u$, which \Cref{lem:tprocess}
+proves directly (there $m\ne0$, which the proposition does not cover). A homoskedastic
+autoregression with Student-$t$ noise has $\sigma$ bounded, so $\beta=0$:
+there a saturating score has the right tail index and needs only the right
+profile.
+
+\begin{corollary}[GARCH Processes Have a Logarithmic Tail]
+ \label{cor:garch}
+ Let $\sigma_t^{2}=\omega+a v_{t-1}^{2}+b\sigma_{t-1}^{2}$ and
+ $v_t=\sigma_t\varepsilon_t$, with $\omega,a,b>0$, i.i.d.\ standardized
+ Student-$t_n$ innovations $\varepsilon_t$, $n>2$, and
+ $\E\log(a\varepsilon^{2}+b)<0$, in its stationary regime \cite{bollerslev1987conditionally}.
+ Let the past be the state $u_t=(v_{t-1},\sigma_{t-1})$ and the future $v_t$.
+ Then the root $\kappa$ of $\E(a\varepsilon^{2}+b)^{\kappa}=1$ satisfies
+ $0<\kappa<n/2$; the volatility and the returns have tail index $\alpha=2\kappa<n$;
+ and the exact score has the decay rate
+ \begin{equation*}
+  \beta=n-\alpha>0 .
+ \end{equation*}
+ Moreover the data satisfy \Cref{ass:locscale}, so \Cref{thm:globaluniv}
+ applies: sums of Student-$t$ kernels with compactified past encoders
+ approximate $\log r$ uniformly on $\RR^{2}\times\RR$.
+\end{corollary}
+\begin{proof}
+ See \Cref{app:universal}.
+\end{proof}
+
+For $a=0.08$, $b=0.90$ and $n=6$, typical of daily returns, $\kappa=2.144$,
+so $\alpha=4.29$ and $\beta=1.71$; Hill estimates of the tail index of
+$3\times10^{6}$ simulated returns are $4.32$, $4.15$ and $3.83$ from the top
+$2000$, $5000$ and $20000$ order statistics. Every stationary GARCH(1,1)
+process with Student-$t$ innovations thus has a forecast whose tail is
+lighter than climatology, and a saturating score over-forecasts its extremes
+at the rate $t^{n-\alpha}$ (\Cref{prop:separation}). \Cref{ssec:garch} tests
+this. With Gaussian innovations ($n=\infty$) the true conditional is
+Gaussian and the exact score is quadratic in the future, so an inexact
+volatility $\hat\sigma\ne\sigma$ already leaves the unbounded error
+$v^{2}(\hat\sigma^{-2}-\sigma^{-2})/2$, and only weighted control is possible
+(\Cref{rem:exactcoef}).
+
+\begin{remark}[Stochastic Volatility Is a Fourth Class]
+ \label{rem:sv}
+ Let $h_t=\varphi h_{t-1}+s_\eta\eta_t$ and $v_t=e^{h_t}\varepsilon_t$ with
+ Gaussian $\eta_t,\varepsilon_t$, and take the latent $u=h_{t-1}$ as the
+ past. Both the conditional and the marginal are log-normal scale mixtures
+ of Gaussians, and Laplace's method gives, with $L=\log\abs{v}$ and
+ $s^{2}=s_\eta^{2}/(1-\varphi^{2})$,
+ \begin{equation*}
+  \log r(u,v)=-aL^{2}+aL\log L+\frac{\varphi u}{s_\eta^{2}}L+O(\log^{2}L),\qquad a=\frac{\varphi^{2}}{2s_\eta^{2}}.
+ \end{equation*}
+ We have checked this numerically but not proved it. For $\varphi=0.95$ and
+ $s_\eta=0.25$, a least-squares fit of the numerically computed $\log r$ on
+ $\{L^{2},L\log L,L,\log^{2}L,\log L,1\}$ over $L\in[10,100]$ gives the
+ coefficients $-7.220$ and $7.235$ for $L^{2}$ and $L\log L$, against
+ $\mp a=\mp7.220$, and predicts $\log r$ on $L\in[100,200]$, where it is of
+ size $3\times10^{5}$, to within $0.01$; shifting $u$ by one changes the
+ coefficient of $L$ by $15.21$, against $\varphi/s_\eta^{2}=15.2$. Hence
+ $\log r+\beta\log\abs{v}\to-\infty$ for every $\beta$: stochastic volatility
+ is not tail-regular. A logarithmic score over-forecasts its extremes faster
+ than any power, a coercive score under-forecasts them, and by
+ \Cref{prop:closure} the right architecture adds the divergent features
+ $(\log(1+\abs{v}))^{2}$ and $\log(1+\abs{v})$, the latter with a coefficient
+ linear in the past. Whether this persists when the past consists of
+ observed returns rather than the latent volatility is open.
+\end{remark}
+
+\begin{remark}[The Compactification Is a Convenience, the Logarithm Is Not]
+ \label{rem:compactnecessary}
+ The residual in \eqref{eq:logtailfamily} sees $\phi(v)$ rather than $v$.
+ This makes the density in \Cref{thm:localuniv} a direct consequence of the
+ Stone--Weierstrass theorem and gives every finite network a continuous ray
+ profile. \Cref{rem:corners} shows that a single network
+ $\IP{f(u)}{\tanh g(v)}$ with a ReLU-type $g$ has a piecewise-constant ray
+ profile, but this does not show that the uniform closure of such networks
+ misses continuous profiles, since step functions approximate continuous
+ functions uniformly; we do not know whether it does. What
+ \Cref{prop:closure} shows to be necessary is the exact logarithmic term.
+\end{remark}
+
+% ===========================================================================
 \section{Numerical Experiments}
 \label{sec:experiments}
 % ===========================================================================
 
-We test the predictions of \Cref{sec:invariance,sec:tails} on synthetic
+We test the predictions of \Cref{sec:invariance,sec:tails,sec:universal} on synthetic
 processes, each of which relaxes one assumption of the Gaussian setting, and
 on real weather data. \Cref{ssec:setup} describes the setup.
 \Cref{ssec:lossvariants} tests the loss invariance of
@@ -1877,7 +2494,8 @@ admissibility results of \Cref{sec:tails},
 \Cref{ssec:amplification,ssec:logtail,ssec:energytraining} test the results
 on saturating scores of \Cref{ssec:saturation},
 \Cref{ssec:realheavy} repeats the tail experiments on real heavy-tailed
-series, and \Cref{ssec:finite} discusses finite data.
+series, \Cref{ssec:garch} tests the results of \Cref{sec:universal} on a
+GARCH process, and \Cref{ssec:finite} discusses finite data.
 
 \subsection{Setup}
 \label{ssec:setup}
@@ -2309,6 +2927,125 @@ the training and bank periods.
 %%BEGIN:realtext
 %%END:realtext
 
+\subsection{A GARCH Process: Representing the Tail Versus Learning It}
+\label{ssec:garch}
+
+\Cref{cor:garch} predicts that on a GARCH(1,1) process with Student-$t$
+innovations the exact score decays at the rate $n-\alpha$, so that saturating
+scores over-forecast extremes like $t^{n-\alpha}$ and coercive scores
+under-forecast them, while the families of \Cref{sec:universal} can represent
+the truth. We test this on the process of \Cref{cor:garch} with $a=0.08$,
+$b=0.90$, $\omega=0.02$ and standardized $t_6$ innovations, for which
+$\alpha=4.29$ and $n-\alpha=1.71$. The past is the state
+$u_t=(v_{t-1},\sigma_{t-1})$, which includes the latent volatility, and the
+future is $v_t$. For each of three seeds we simulate a fresh training series
+of $2\times10^{6}$ steps and train with the one-way loss, with in-batch
+negatives (batch size $1024$), $6000$ Adam steps and a cosine schedule. The
+encoders are MLPs with two hidden layers of width $64$ on the standardized
+past; scalar tail parameters have a ten times larger learning rate.
+
+We compare six scores: the normalized cosine and the $\tanh$ inner product
+(saturating), $L^2$ (coercive), the family \eqref{eq:logtailfamily} with a
+learned constant decay rate, the Student-$t$ kernels \eqref{eq:tkernelfamily}
+with two kernels, past encoders as in \Cref{lem:relative} and a learned
+future-only part $\gamma\log(1+\abs v)+\hat\rho(\phi(v))$, and the same kernels
+with the future-only part \emph{tied}: fixed to $-\log\hat p_v$, where $\hat p_v$
+is fitted once to the training futures, by a kernel density estimate of
+$\operatorname{arcsinh}v$ in the bulk and a Pareto tail with the Hill index
+\cite{hill1975simple} of the top $k=\sqrt N$ order statistics of $\abs v$. The
+tied score has decay rate $-2\sum_ka_k-(\hat\alpha+1)$: the exponent of the
+kernels, which the past makes visible in the bulk because it changes the
+shape of the forecast, minus the marginal index, which extreme-value
+statistics estimate. This is the decomposition $\beta=n-\alpha$ of
+\Cref{prop:decayrate} built into the architecture. The term $b\log\hat\sigma$ of
+\eqref{eq:tkernelfamily} depends only on the past and is omitted, since the
+one-way loss does not see it.
+
+The evaluation is at the population level. For $300$ held-out pasts we
+compute the forecast $e^{s}p_v/Z(u)$ on a grid of $40001$ points reaching
+$\abs v=5000$, with the exact marginal $p_v$, obtained from the simulated
+stationary law of $\sigma_t$ and its Kesten tail, and we report the median
+over pasts of the over-forecast factor $\varrho_t(u)$ and the mean of
+$\KL{\mu_{v\vert u}}{\nu^{s}_{v\vert u}}$. The exact score gives
+$\varrho_t\equiv1$ and zero KL to four decimals, which checks the evaluation.
+\Cref{fig:garch,tab:garch} give the results.
+
+\begin{figure}[t]
+ \centering
+ \includegraphics[width=0.75\linewidth]{figs/garch_tail.pdf}
+ \caption{Over-forecast factor $\varrho_t(u)$ on a GARCH(1,1) process with
+  $t_6$ innovations, median over $300$ held-out pasts, geometric mean over
+  three seeds. The dashed line has the slope $n-\alpha=1.71$ predicted for
+  saturating scores (\Cref{prop:separation}). The $L^2$ curve leaves the plot
+  at the bottom. In the shaded range fewer than ten training futures exceed
+  $t$.}
+ \label{fig:garch}
+\end{figure}
+
+\begin{table}[t]
+ \centering
+ \small
+ \begin{tabular}{lccccc}
+  \toprule
+  score & KL & $\varrho_5$ & $\varrho_{12}$ & $\varrho_{30}$ & decay rate \\
+  \midrule
+  normalized cosine & $1.4\times10^{-4}$ & $0.76$ & $1.09$ & $3.79$ & $0$ \\
+  $\tanh$ inner product & $4.9\times10^{-5}$ & $1.00$ & $1.53$ & $6.20$ & $0$ \\
+  $L^2$ & $5.6\times10^{-5}$ & $0.88$ & $0.13$ & $4\times10^{-8}$ & coercive \\
+  log tail + residual & $2.1\times10^{-4}$ & $0.96$ & $1.00$ & $1.61$ & $0.42\pm0.34$ \\
+  $t$ kernels + residual & $3.5\times10^{-4}$ & $0.73$ & $0.15$ & $0.009$ & $5.77\pm0.05$ \\
+  $t$ kernels, tied tail & $1.6\times10^{-4}$ & $0.95$ & $0.80$ & $0.58$ & $2.10\pm0.19$ \\
+  \midrule
+  exact score & $0$ & $1$ & $1$ & $1$ & $1.71$ \\
+  \bottomrule
+ \end{tabular}
+ \caption{GARCH(1,1) with $t_6$ innovations: mean KL divergence of the
+  forecast from the truth, median over pasts of the over-forecast factor at
+  three thresholds, and the log-decay rate of the score, learned where it is a
+  parameter (mean $\pm$ standard deviation over three seeds; truth
+  $n-\alpha=1.71$).}
+ \label{tab:garch}
+\end{table}
+
+The saturating scores behave as \Cref{prop:separation} predicts. They match
+the truth in the bulk and then over-forecast, with a log--log slope between
+$t=20$ and $t=50$ of $1.52$ for the cosine and $1.67$ for the $\tanh$ inner
+product, approaching $n-\alpha=1.71$; at $t=50$ they over-forecast by factors
+of about $8$ and $15$. $L^2$ under-forecasts by seven orders of magnitude at
+$t=30$. None of this shows in the loss: the $\tanh$ inner product has the
+smallest KL divergence of all trained scores.
+
+The two families of \Cref{sec:universal} with a free future-only residual do
+not learn the decay rate. The log-tail family learns $b=0.42\pm0.34$, far
+below $1.71$ and nearly saturating, and over-forecasts by a factor $1.6$ at
+$t=30$. The Student-$t$ kernels learn a kernel exponent $-2\sum_ka_k=6.05$
+against $n+1=7$ and a coefficient $\gamma=0.29$ against $\alpha+1=5.29$, so
+their decay rate is $5.77$ and they under-forecast by a factor of about $100$
+at $t=30$. The residual $\hat\rho(\phi(v))$ has absorbed the marginal
+correction over the range of the data, where $\log(1+\abs v)$ and a function of
+$\phi(v)$ are nearly interchangeable, and the asymptotic rate is left to the
+initialization and to the few training futures in the tail: of $2\times10^{6}$,
+between $97$ and $135$ exceed $t=12$, and at most $8$ exceed $t=30$. The loss
+does not correct this, because the one-way loss is a KL divergence and charges
+a misplaced tail only for its mass (\Cref{prop:klblind}): all six scores reach
+a KL divergence between $5\times10^{-5}$ and $4\times10^{-4}$. In preliminary
+runs, $8192$ additional marginal negatives per step did not change the
+learned rates either.
+
+The tied kernels learn the rate, $2.10\pm0.19$ against $1.71$. Their kernel
+exponent is $7.25\pm0.08$, close to $n+1=7$, and the Hill estimates of the
+marginal index are $4.31$, $4.01$ and $4.13$, against $\alpha=4.29$. Both errors
+raise the decay rate, and the resulting mild under-forecast, $\varrho_{30}=0.58$,
+follows the slope $\beta-\hat\beta\approx-0.4$ that \Cref{prop:separation}
+predicts. What remains is the error of a tail-index estimate, which
+extreme-value statistics can quantify, rather than a structural one.
+Representing the right tail is therefore necessary but not sufficient: a
+contrastive loss sees the tail only through its mass, so the architecture must
+tie the tail of the score to its bulk. The tied kernels do so by
+construction, since their decay rate is the conditional exponent, which the
+past makes visible in the bulk, minus a marginal index estimated where the
+data are.
+
 \subsection{Finite Data: the Loss Matters Again}
 \label{ssec:finite}
 
@@ -2371,8 +3108,9 @@ Between these two cases lie the scores that are bounded but level off along
 extreme futures, and for them boundedness is not enough. The tail of the
 forecast is the tail of the marginal times the tail amplification of the
 score, so the forecast has the tail index of climatology for every past,
-while heavy-tailed data with a random scale have a conditional that is
-lighter by one unit of tail index per observed coordinate. A bank of size
+while elliptical heavy-tailed data have a conditional that is lighter by one
+unit of tail index per observed coordinate, and location--scale data by the
+gap $n-\alpha$ between the tail indices of the noise and of the scale. A bank of size
 $N$ reveals an amplification $A$ only once $N\gtrsim A$: the weight on
 extreme futures follows a $\min(N,A)$ law, and the excess energy score grows
 linearly in $N$ up to that point. The population optimum of the contrastive
@@ -2381,10 +3119,29 @@ at its floor, so a score that saturates high does so because of its
 architecture: an inner product with a bounded future encoder sends extreme
 futures to the vertices of its range. The scores with the right tail decay
 logarithmically, and a log-quadratic family is well-specified on elliptical
-heavy-tailed data with linear encoders. Experiments on synthetic and real
-series confirm the $\min(N,A)$ law, the benefit of a logarithmic tail, and
-the effect of adding the energy score of the bank forecast to the training
-loss.
+heavy-tailed data with linear encoders.
+
+The scores with the right tail are also the ones that make universal
+approximation meaningful in the tails. In the Hilbert projective metric,
+which controls the over-forecast factor of every event, a two-tower score
+with an exact logarithmic tail term and a residual on the compactified future
+is universal over compact sets of pasts if and only if the data are
+tail-regular, and sums of Student-$t$ kernels are universal on the whole
+space for location--scale data. Truncation, which suffices for KL, cannot be
+applied to the logarithmic term, and an inexact decay rate costs the tail
+constants but not the tail index. The decay rate is a property of data with
+unbounded pasts, and for location--scale data it is the gap between the tail
+indices of the noise and of the scale, positive for every GARCH(1,1) process
+with Student-$t$ innovations.
+
+Experiments on synthetic and real series confirm the $\min(N,A)$ law, the
+benefit of a logarithmic tail, and the effect of adding the energy score of
+the bank forecast to the training loss. On a GARCH process the saturating
+scores over-forecast extremes at the predicted rate. They also show that
+representing the right tail is not the same as learning it: the
+contrastive loss sees the tail only through its mass, and a score with a
+free future residual learns a decay rate far from the truth, whereas tying
+the tail of the score to the bulk recovers it.
 
 \paragraph{Scope and limitations.}
 \Cref{sec:invariance,sec:tails} are population-level statements about the
@@ -2393,7 +3150,9 @@ score, complemented by finite-bank results
 describe the optimization that produces the score. In particular, that a
 trained $\tanh$ inner product saturates high for the pasts that matter is
 explained (\Cref{rem:corners}) and measured (\Cref{ssec:amplification}) but
-not proved. \Cref{thm:tail} assumes regularly varying futures and scores with
+not proved. Likewise the universality results of \Cref{sec:universal} are
+statements about representation; \Cref{ssec:garch} shows that whether
+training finds the representing score depends on the architecture. \Cref{thm:tail} assumes regularly varying futures and scores with
 a limit along rays; this covers elliptical heavy tails and encoders that are
 positively homogeneous at infinity, but not, for instance, futures with a
 point mass at zero such as rainfall, for which only the finite-bank results
@@ -2407,15 +3166,21 @@ ordering though not in magnitude.
 First, the bank energy loss is the energy-distance loss of
 \cite[Rem.~3.5]{baptista2025mathematical} restricted to the forecasting
 direction and to a bank of fixed size $K$; its minimizer for finite $K$, and
-the two-way and joint analogues, remain to be characterized. Second, it
-remains to establish non-compact universal approximation theorems for
-architectures whose scores have a prescribed tail, such as two-tower $L^2$,
-Student-$t$ kernel or log-quadratic scores, without relying on truncation to
-a compact set. Third, \Cref{lem:tprocess} suggests that the logarithmic decay
-rate of the exact score equals the number of effective degrees of freedom of
-the past that inform the scale of the future; making this precise beyond
-scale mixtures, for instance for stochastic volatility models, would turn the
-tail index of the forecast into a design parameter. Finally, a formal
+the two-way and joint analogues, remain to be characterized. Second,
+\Cref{sec:universal} leaves three questions about universality open: whether
+some two-tower family reaches noise with skewed tail constants uniformly over
+all pasts, how the number of kernels and the embedding dimension must grow
+with the accuracy, and whether plain ReLU encoders, which are positively
+homogeneous at infinity, achieve the relative accuracy that
+\Cref{lem:relative} obtains from compactified ones. Third,
+\Cref{prop:decayrate} identifies the decay rate of location--scale data as
+$(n-\alpha)_{+}$, and \Cref{rem:sv} indicates that log-normal stochastic
+volatility lies outside the tail-regular class altogether; a proof of that
+expansion, and its form when the past consists of observed returns rather
+than the latent volatility, remain open. Fourth, the experiment of
+\Cref{ssec:garch} recovers the decay rate by estimating the marginal tail
+separately; a contrastive training objective that identifies the decay rate
+by itself, for instance by weighting the tail, is not known. Finally, a formal
 finite-sample analysis of the regularization effect observed for the joint
 $L^2$ loss in \Cref{ssec:finite} remains a worthwhile direction.
 
@@ -3102,16 +3867,344 @@ $\Jvu^{\mathrm{KL}}(s)\ge I(u;v)-\E_{\mu_v}\gamma+\log Z_\gamma=I(u;v)+\KL{\mu_v
 and the last term vanishes if and only if $\gamma$ is constant.
 \qed
 
+\subsection{Proofs for \texorpdfstring{\Cref{sec:universal}}{Section 5}}
+\label{app:universal}
+
+\emph{Proof of \Cref{lem:hilbert}.}
+(i) Since $\int(\Dd q/\Dd p)\,\Dd p=1$, the essential supremum of
+$\log(\Dd q/\Dd p)$ is nonnegative and its essential infimum nonpositive, so
+$\abs{\log(\Dd q/\Dd p)}\le\delta$ $p$-almost everywhere; integrate over $B$.
+(ii) Let $h=\log(\Dd p/\Dd q)$, so $\abs h\le\delta$ and $\KL{p}{q}=\int h\,\Dd p\le\delta$.
+By Taylor's theorem $e^{-h}\le1-h+\tfrac12h^{2}e^{\abs h}$; integrating
+against $p$ and using $\int e^{-h}\,\Dd p=1$ gives $0\le-\KL{p}{q}+\tfrac12\delta^{2}e^{\delta}$.
+(iii) Write $q-p=\eta\,p$ with $\abs\eta\le e^{\delta}-1$. Expanding
+\eqref{eq:energy}, $\DE(p,q)=-\iint\abs{x-y}\,(q-p)(\Dd x)\,(q-p)(\Dd y)\le(e^{\delta}-1)^{2}\iint\abs{x-y}\,p(\Dd x)\,p(\Dd y)$.
+(iv) By \eqref{eq:model}, $\Dd\nu^{s}_{v\vert u}/\Dd\mu_{v\vert u}=e^{s-\log r}/Z(u)$,
+and the normalizer does not change the oscillation. Finiteness of $Z(u)$
+follows from $e^{s}\le e^{\sup_v(s-\log r)}\,r$ and $\int r(u,\cdot)\,\Dd\mu_v=1$.
+The joint and reverse statements are the same computation with the joint
+model and the reverse conditional.
+(v) By (i), $\Dd\nu^{s}_{v\vert u}/\Dd\mu_v=r\cdot\Dd\nu^{s}_{v\vert u}/\Dd\mu_{v\vert u}\le e^{\delta}r$,
+and \Cref{thm:bank} gives $\ESS/N\to1/\E_{\mu_v}[(\Dd\nu^{s}_{v\vert u}/\Dd\mu_v)^{2}]$.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{prop:closure}.}
+($\Leftarrow$) is immediate from the density of $\mathcal R$. ($\Rightarrow$)
+Let $D_0\define D\cap\ell^{\infty}(X)$ and choose a complement
+$D=D_0\oplus D_1$, so that $D_1$ contains no bounded function except $0$.
+Take $d_n+a_n\circ\iota\to F$ uniformly. For large $n,m$ the difference
+$(d_n-d_m)+(a_n-a_m)\circ\iota$ is bounded, and so is $(a_n-a_m)\circ\iota$,
+so $d_n-d_m\in D_0$, and the $D_1$-components of these $d_n$ coincide; call
+this common component $d^{1}$. Hence $F-d^{1}$ is a uniform limit of elements
+of $W\define D_0+C(\KK)\circ\iota\subseteq\ell^{\infty}(X)$. Since $\iota(X)$ is
+dense, $a\mapsto a\circ\iota$ is an isometry from $C(\KK)$ into
+$\ell^{\infty}(X)$, so its image is complete and therefore closed. The sum of a
+closed subspace and a finite-dimensional subspace is closed, so $W$ is closed
+and $F\in d^{1}+W\subseteq D+C(\KK)\circ\iota$.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{lem:compactify}.}
+($\Rightarrow$) Let $(u_n,w_n)\to(u_0,\theta)$ in $K\times\bar{\mathbb B}$ with
+$\abs\theta=1$. If $\abs{w_n}=1$ the values are
+$\ell^{\star}(u_n,w_n)\to\ell^{\star}(u_0,\theta)$. If $\abs{w_n}<1$, put
+$t_n=\abs{w_n}/(1-\abs{w_n})\to\infty$ and $\theta_n=w_n/\abs{w_n}$, so that
+$\phi(t_n\theta_n)=w_n$. Then $\abs{R(u_n,t_n\theta_n)-\ell^{\star}(u_0,\theta)}$
+is at most the supremum in \eqref{eq:tailregular} at $t_n$, plus
+$\abs{\ell^{\star}(u_n,\theta_n)-\ell^{\star}(u_0,\theta)}$, plus
+$\max_K\abs\beta\,\log(1+1/t_n)$, and all three tend to zero. Continuity at
+interior points is the continuity of $\log r$. ($\Leftarrow$) A continuous
+function on the compact set $K\times\bar{\mathbb B}$ is uniformly continuous,
+and $\abs{\log(1+t)-\log t}\to0$.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{thm:localuniv}.}
+(ii)$\Rightarrow$(i). By \Cref{lem:compactify}, $R\circ(\mathrm{id},\phi^{-1})$
+extends to some $\bar R\in C(K\times\bar{\mathbb B})$. Finite sums
+$\sum_ja_j(u)b_j(w)$ with $a_j\in C(K)$, $b_j\in C(\bar{\mathbb B})$ form a
+unital, point-separating subalgebra of $C(K\times\bar{\mathbb B})$, so by the
+Stone--Weierstrass theorem one of them is within $\epsilon/4$ of $\bar R$.
+MLPs with a continuous non-polynomial activation are dense in the continuous
+functions on a compact set \cite{leshno1993multilayer}; replace each $a_j$ on
+$K$ and each $b_j$ on $\bar{\mathbb B}$ by an MLP, accurately enough that,
+by $\abs{ab-\hat a\hat b}\le\abs{a-\hat a}\abs b+\abs{\hat a}\abs{b-\hat b}$, the
+total error is at most $\epsilon/4$. With $\tilde f=(\hat a_j)_j$,
+$\tilde g=(\hat b_j)_j$ and $b=\beta\in\mathcal B$, the score
+$s=-\beta\log(1+\abs v)+\IP{\tilde f(u)}{\tilde g(\phi(v))}$ satisfies
+$\abs{s-\log r}\le\epsilon/2$ on $K\times\RR^{d_v}$, so every oscillation in
+$v$ is at most $\epsilon$.
+
+(i)$\Rightarrow$(ii). Let $s_n\in\mathcal S_{\mathcal B}$ have
+$\sup_{u\in K}\operatorname{osc}_v[s_n-\log r]\le1/n$. Since $\mu_v$ has a
+positive density and both functions are continuous, the essential oscillation
+is the oscillation. With $c_n(u)\define s_n(u,0)-\log r(u,0)$, which is
+continuous on $K$, we get $\abs{s_n-\log r-c_n}\le1/n$, so $\log r$ is the
+uniform limit on $X=K\times\RR^{d_v}$ of
+$-b_n(u)\log(1+\abs v)+a_n(u,\phi(v))$ with $b_n\in\mathcal B$ and
+$a_n(u,w)\define\IP{\tilde f_n(u)}{\tilde g_n(w)}-c_n(u)$ in
+$C(K\times\bar{\mathbb B})$. Apply \Cref{prop:closure}, direction
+($\Rightarrow$), which does not use the density of $\mathcal R$, with
+$\iota(u,v)=(u,\phi(v))$, whose image $K\times\mathbb B$ is dense, and
+$D=\{-b(u)\log(1+\abs v):b\in\mathcal B\}$. It gives $b\in\mathcal B$ with
+$\log r+b\log(1+\abs v)\in C(K\times\bar{\mathbb B})\circ\iota$, and
+\Cref{lem:compactify} gives \Cref{ass:tailregular} with $\beta=b$.
+
+The consequences follow from \Cref{lem:hilbert} with $\delta=\epsilon$.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{cor:fulloneway}.}
+Let $\pi_R(u)\define u\min\{1,R/\abs u\}$ and let $s$ be the score of
+\Cref{thm:localuniv} on $K_R$ for accuracy $\epsilon/2$, with $\tilde f$
+replaced by $\tilde f\circ\pi_R$; on $K_R$ nothing changes. For $\abs u>R$, since
+$s(u,\cdot)=s(\pi_Ru,\cdot)$ and $\beta$ is constant,
+\begin{equation*}
+ \operatorname{osc}_v(s-\log r)(u,\cdot)\le\operatorname{osc}_v(s-\log r)(\pi_Ru,\cdot)+M(\pi_Ru)+M(u).
+\end{equation*}
+By \Cref{lem:hilbert}(ii), $\KL{\mu_{v\vert u}}{\nu^{s}_{v\vert u}}$ is at most
+this oscillation, so
+\begin{equation*}
+ \Jvu(s)\le\frac\epsilon2+\sup_{\abs u=R}M(u)\,\mu_u(\abs u>R)+\E_{\mu_u}\bigl[M\indicator_{\abs u>R}\bigr].
+\end{equation*}
+Choose $R$ so that the last two terms are at most $\epsilon/2$, then $s$.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{prop:massbalance}.}
+(i) For Borel $B$, Fubini's theorem gives
+$\int_B\int r(u,v)\,\mu_u(\Dd u)\,\mu_v(\Dd v)=\mu(\UU\times B)=\mu_v(B)$.
+(ii) Since $\mu_v$ has a positive density, (i) holds off a Lebesgue-null set,
+so, in polar coordinates, for almost every $\theta\in S$ there are
+$t_k\to\infty$ at which (i) holds at $v=t_k\theta$:
+\begin{equation*}
+ 1=\int t_k^{-\beta(u)}e^{\ell^{\star}(u,\theta)+o(1)}\,\mu_u(\Dd u),
+\end{equation*}
+with $o(1)$ uniform in $u\in K$. If $\mu_u(\beta<0)>0$, the right-hand side
+tends to infinity by monotone convergence, since $\ell^{\star}$ is bounded.
+Hence $\beta\ge0$ almost everywhere, $t_k^{-\beta}\le1$, and dominated
+convergence gives $\int_{\{\beta=0\}}e^{\ell^{\star}(u,\theta)}\mu_u(\Dd u)=1$ for
+almost every $\theta$. Both sides are continuous in $\theta$, again by
+dominated convergence, so the identity holds for every $\theta$.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{prop:index}.}
+Evaluating \eqref{eq:indexregular} at a fixed large $v_0$ shows that
+$c-\log r(\cdot,v_0)-\beta\log(1+\abs{v_0})$ is bounded on $K$; replacing $c$
+by $\log r(\cdot,v_0)+\beta\log(1+\abs{v_0})$ changes the left-hand side of
+\eqref{eq:indexregular} by a bounded amount, so we may take $c$ continuous.
+Then $R\define\log r+\beta\log(1+\abs v)-c$ is continuous and
+$\sup_{u\in K}\abs{R(u,v)}=o(\log\abs v)$. Pick $T$ with $\abs R\le\epsilon\psi$
+for $\abs v\ge T$ and a continuous cutoff $\chi$ with $\chi=1$ on $[0,T]$ and
+$\chi=0$ on $[T+1,\infty)$. Then $\tilde R\define\chi(\abs v)R$, pulled back
+along $\phi$, extends by zero to $C(K\times\bar{\mathbb B})$, and
+$\abs{R-\tilde R}\le\epsilon\psi$. Approximate $\tilde R$ within $\epsilon$ by a
+two-tower residual as in the proof of \Cref{thm:localuniv}, and $\beta$
+within $\epsilon$ on $K$ by an MLP $b$, so that
+$\abs{(b-\beta)\log(1+\abs v)}\le\epsilon\psi$. The resulting score satisfies
+$\abs{s-\log r+c}\le3\epsilon\psi$; rescale $\epsilon$ and put $c'=-c$.
+
+For the tail, let $h=s-\log r-c'$, so that
+$\Dd\nu^{s}_{v\vert u}/\Dd\mu_{v\vert u}=e^{h}/\E e^{h}$, the expectation being
+under $\mu_{v\vert u}$, and
+$e^{-\epsilon}(1+\abs v)^{-\epsilon}\le e^{h}\le e^{\epsilon}(1+\abs v)^{\epsilon}$.
+Then $\E e^{h}<\infty$ because $\kappa>\epsilon$, which gives $Z(u)<\infty$, and
+Karamata's theorem \cite{bingham1987regular} gives
+$\E[(1+\abs v)^{\pm\epsilon}\indicator_{\abs v>t}]\sim\frac{\kappa}{\kappa\mp\epsilon}\,t^{\pm\epsilon}\,\mu_{v\vert u}(\abs v>t\vert u)$.
+Dividing by $\mu_{v\vert u}(\abs v>t\vert u)$, which is positive for all $t$,
+bounds $\varrho_t(u)$ between $C^{-1}t^{-\epsilon}$ and $C\,t^{\epsilon}$ for
+large $t$, and by a constant for $1\le t\le t_0$.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{prop:separation}.}
+The true conditional is the tilted model of the score $\log r(u,\cdot)$, for
+which $Z(u)=1$ by \Cref{prop:massbalance}(i) and which satisfies
+\ref{R1}--\ref{R2} with rate $\beta(u)$ and profile $\ell^{\star}(u,\cdot)$.
+Apply \Cref{thm:tail} with $B=S$ to it and to $s$, and divide. For a
+coercive score, use \Cref{cor:tailindex}(iii) with exponent $\beta(u)$. If
+$\sup_vs(u,v)=\infty$ while $\sup_v\log r(u,v)<\infty$, then $s-\log r$ is
+unbounded above, so $d_H=\infty$ by \Cref{lem:hilbert}(iv). If $d_H<\infty$,
+then $s-\log r(u,\cdot)$ is bounded, so $s$ has the same log-decay rate as
+$\log r(u,\cdot)$.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{lem:relative}.}
+Approximate $(m,\sigma)/w\circ\phi^{-1}\in C(\bar{\mathbb B};\RR^{d_v+1})$ by MLPs
+$(\tilde m,\tilde\sigma)$ within $\eta c_\sigma$, uniformly on $\bar{\mathbb B}$,
+and multiply by $w\le\sigma/c_\sigma$.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{lem:kernels}.}
+Let a signed measure $\rho$ on $[0,1]$ annihilate the span. For $\abs\gamma<1$
+the series $\log(1+\gamma w)=\sum_{j\ge1}(-1)^{j+1}\gamma^{j}w^{j}/j$ converges
+uniformly on $[0,1]$, so
+\begin{equation*}
+ 0=\sum_{j\ge1}\frac{(-1)^{j+1}\gamma^{j}}{j}\int w^{j}\,\Dd\rho\qquad\text{for all }\abs\gamma<1.
+\end{equation*} A power series that vanishes on an interval has zero
+coefficients, so every moment of $\rho$ vanishes, the zeroth because $\rho$
+annihilates $1$. By the Weierstrass theorem $\rho=0$, and the span is dense
+by the Hahn--Banach theorem.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{thm:globaluniv}.}
+\emph{Step 0.} $\log r=\log p(v\vert u)-\log p_v(v)$ with
+$\log p(v\vert u)=-d_v\log\sigma(u)-\log\abs{\det A}+F(x)$ and
+$x\define\abs{A^{-1}(v-m(u))}^{2}/\sigma(u)^{2}$. For Student-$t_n$ noise,
+$1+x/n=\abs{F(u)-G(v)}^{2}/(n\sigma^{2})$, which gives (i).
+
+\emph{Step 1.} Put $w=x/(1+x)\in[0,1)$. By \ref{L1},
+$R(w)\define F(x)+\tfrac{n+d_v}{2}\log(1+x)$ extends to $C[0,1]$. By
+\Cref{lem:kernels} there are $a_0'$, $a_k$ and $\abs{\gamma_k}<1$ with
+$\abs{R(w)-a_0'-\sum_{k\ge1}a_k\log(1+\gamma_kw)}\le\epsilon/4$ on $[0,1]$.
+Since $\log(1+\gamma w)=\log(1+cx)-\log(1+x)$ with $c=1+\gamma>0$,
+\begin{equation*}
+ \Bigl\lvert F(x)-a_0'-\sum_{k\ge0}a_k\log(1+c_kx)\Bigr\rvert\le\frac\epsilon4\qquad\text{for all }x\ge0,
+\end{equation*}
+with $c_0=1$ and $a_0=-\tfrac{n+d_v}{2}-\sum_{k\ge1}a_k$, so that
+$\sum_{k\ge0}a_k=-\tfrac{n+d_v}{2}$.
+
+\emph{Step 2.} With the exact location and scale,
+$\log(1+c_kx)=\log c_k+\log\abs{F_k-G}^{2}-2\log\sigma$, where
+$F_k=(A^{-1}m,\sigma/\sqrt{c_k})$. Collecting terms, the coefficient of
+$\log\sigma$ is $-d_v-2\sum_ka_k=n$.
+
+\emph{Step 3.} Replace $(m,\sigma)$ by $(\hat m,\hat\sigma)$ from \ref{L3}.
+Since $\abs{F_k-G}\ge\sigma/\sqrt{c_k}$ and
+$\abs{\hat F_k-F_k}\le\eta\sigma(\norm{A^{-1}}+c_k^{-1/2})$,
+\begin{equation*}
+ \bigl\lvert\log\abs{\hat F_k-G}^{2}-\log\abs{F_k-G}^{2}\bigr\rvert\le2\abs{\log(1-\eta_k)},
+ \qquad\eta_k\define\eta\bigl(\norm{A^{-1}}\sqrt{c_k}+1\bigr),
+\end{equation*}
+and $\abs{\log\hat\sigma-\log\sigma}\le\abs{\log(1-\eta)}$. Choose $\eta$ so
+that these errors, weighted by $\abs{a_k}$ and by $n$, total at most
+$\epsilon/4$.
+
+\emph{Step 4.} By \ref{L2},
+$-\log p_v=\gamma\log(1+\abs v)+\rho\circ\phi$ with
+$\rho\in C(\bar{\mathbb B})$; approximate $\rho$ within $\epsilon/4$ by an
+MLP $\hat\rho$. Adding up, $\abs{s-\log r-\mathrm{const}}\le\epsilon$
+uniformly on $\RR^{d_u}\times\RR^{d_v}$. The oscillation of $s-\log r$ in
+$v$, in $u$ and in $(u,v)$ is then at most $2\epsilon$, and
+\Cref{lem:hilbert} gives the bounds on the four losses.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{lem:breimandensity}.}
+Write $p_v(x)=\abs{\det A}^{-1}\E[\sigma^{-d_v}p_\varepsilon(A^{-1}x/\sigma)]$.
+Continuity follows by dominated convergence, since
+$\sigma^{-d_v}\le\sigma_0^{-d_v}$ and $p_\varepsilon$ is bounded and continuous,
+and positivity from $p_\varepsilon>0$. Let $h_{\theta'}(x)\define x^{-d_v}p_\varepsilon(A^{-1}\theta'/x)$
+for $x>0$, so that
+\begin{equation*}
+ t^{\alpha+d_v}p_v(t\theta')=\abs{\det A}^{-1}\,t^{\alpha}\,\E\bigl[h_{\theta'}(\sigma/t)\bigr].
+\end{equation*}
+
+(i) Let $\bar F_\sigma(s)\define\mathbb{P}(\sigma>s)$ and fix $M>1$. We split the
+expectation according to $\sigma/t$.
+
+On $\{\sigma/t>M\}$: $h_{\theta'}(x)\le M^{-d_v}\norm{p_\varepsilon}_\infty$, so
+this part is at most
+$M^{-d_v}\norm{p_\varepsilon}_\infty\,t^{\alpha}\bar F_\sigma(Mt)\to c\,M^{-d_v-\alpha}\norm{p_\varepsilon}_\infty$.
+
+On $\{\sigma/t\le1/M\}$: the bound $\abs z^{n+d_v}p_\varepsilon(z)\le C$ and
+$\abs{A^{-1}\theta'}\ge\norm A^{-1}$ give $h_{\theta'}(x)\le C\norm A^{n+d_v}x^{n}$,
+so this part is at most a constant times
+$t^{\alpha-n}\E[\sigma^{n}\indicator_{\sigma\le t/M}]$. Since $n>\alpha$,
+Karamata's theorem \cite{bingham1987regular} gives
+$\E[\sigma^{n}\indicator_{\sigma\le s}]\sim\frac{\alpha}{n-\alpha}s^{n}\bar F_\sigma(s)$,
+so the part tends to a constant times $M^{\alpha-n}$.
+
+On $\{1/M<\sigma/t\le M\}$: the measures
+$\nu_t(\cdot)\define t^{\alpha}\,\mathbb{P}(\sigma/t\in\cdot)$ on $[1/M,M]$ satisfy
+\begin{equation*}
+ \nu_t\bigl((x,M]\bigr)\to c\,(x^{-\alpha}-M^{-\alpha})\qquad\text{for every }x\in[1/M,M],
+\end{equation*}
+so they converge weakly to $c\alpha x^{-\alpha-1}\Dd x$. As $\theta'\to\theta$, $h_{\theta'}\to h_\theta$
+uniformly on $[1/M,M]$, by uniform continuity of $p_\varepsilon$ on compact
+sets. Hence this part tends to $c\alpha\int_{1/M}^{M}h_\theta(x)x^{-\alpha-1}\Dd x$.
+
+Letting $M\to\infty$ and substituting $y=1/x$ gives
+$t^{\alpha+d_v}p_v(t\theta')\to\lambda(\theta)$. The integral defining
+$\lambda$ converges at $0$ because $p_\varepsilon$ is bounded and at
+$\infty$ because its integrand is $O(y^{\alpha-n-1})$, and it is positive
+because $p_\varepsilon>0$.
+
+(ii) With $z=tA^{-1}\theta'/\sigma$,
+\begin{equation*}
+ \sigma^{-d_v}\,t^{n+d_v}\,p_\varepsilon(z)=\sigma^{n}\,\abs{A^{-1}\theta'}^{-(n+d_v)}\,\abs z^{n+d_v}p_\varepsilon(z).
+\end{equation*}
+The last factor is bounded and tends to $h(\hat\theta)$ as $t\to\infty$, for
+every $\sigma$, so dominated convergence with the integrable bound
+$C\sigma^{n}$ gives the claim.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{prop:decayrate}.}
+By \ref{L1}, $\abs z^{n+d_v}p_\varepsilon(z)\to e^{F_\infty}$ uniformly, so
+$p_\varepsilon$ satisfies the hypotheses of both parts of
+\Cref{lem:breimandensity}, with $h\equiv e^{F_\infty}$. Let $K$ be compact. On
+$K$, $\sigma$ is bounded above and below, so with $x=\abs{A^{-1}t\theta}^{2}/\sigma(u)^{2}$,
+uniformly in $u\in K$ and $\theta\in S$,
+\begin{equation*}
+ \log p(t\theta\vert u)=-(n+d_v)\log t+n\log\sigma(u)-\log\abs{\det A}+F_\infty-(n+d_v)\log\abs{A^{-1}\theta}+o(1).
+\end{equation*}
+If $n>\alpha$, \Cref{lem:breimandensity}(i) gives
+$\log p_v(t\theta)=-(\alpha+d_v)\log t+\log\lambda(\theta)+o(1)$ uniformly in
+$\theta$, with $\lambda$ continuous and positive. This gives \ref{L2} with
+$\gamma=\alpha+d_v$, and
+$\log r(u,t\theta)+(n-\alpha)\log t\to\ell^{\star}(u,\theta)$ uniformly, with a
+continuous $\ell^{\star}$. If $n<\alpha$, then $\E\sigma^{n}<\infty$, and
+\Cref{lem:breimandensity}(ii) gives $\log p_v(t\theta)=-(n+d_v)\log t+O(1)$,
+with a continuous limit of the $O(1)$ term, so $\beta=0$ and
+$\ell^{\star}(u,\theta)=n\log\sigma(u)-\log\E[\sigma^{n}]$. In both cases
+$\log r$ is continuous, since $p(v\vert u)$ is jointly continuous and $p_v$ is
+continuous and positive. The tail indices follow from the density
+asymptotics.
+\qed
+
+\smallskip
+\noindent\emph{Proof of \Cref{cor:garch}.}
+Let $g(s)\define\E(a\varepsilon^{2}+b)^{s}$. It is finite and convex on
+$[0,n/2)$, with $g(0)=1$ and $g'(0)=\E\log(a\varepsilon^{2}+b)<0$, and
+$g(s)\ge a^{s}\E\abs\varepsilon^{2s}\to\infty$ as $s\uparrow n/2$, because
+$\E\abs\varepsilon^{n}=\infty$ for Student-$t_n$ noise. Hence $g$ has a unique
+root $\kappa\in(0,n/2)$. The squared volatility solves the stochastic
+recurrence $\sigma_t^{2}=(a\varepsilon_{t-1}^{2}+b)\sigma_{t-1}^{2}+\omega$, whose
+multiplier has a density and satisfies $\E(a\varepsilon^{2}+b)^{\kappa}\log^{+}(a\varepsilon^{2}+b)<\infty$
+because $\kappa<n/2$. The Kesten--Goldie theorem
+\cite{kesten1973random,goldie1991implicit} therefore gives
+$\mathbb{P}(\sigma_t^{2}>x)\sim c\,x^{-\kappa}$ with $c>0$, so $\sigma_t$ has
+tail index $\alpha=2\kappa$ \cite{mikosch2000limit,basrak2002regular}. The
+past $u_t=(v_{t-1},\sigma_{t-1})$ determines
+$\sigma_t=\sigma(u_t)\define(\omega+av_{t-1}^{2}+b\sigma_{t-1}^{2})^{1/2}\ge\sqrt\omega$,
+and $\varepsilon_t$ is independent of $u_t$, so the data are location--scale
+with $m\equiv0$ and $A=((n-2)/n)^{1/2}$, and \Cref{prop:decayrate} gives
+$\beta=n-\alpha$ and \ref{L2}. Condition \ref{L1} holds for Student-$t$ noise,
+and \ref{L3} holds by \Cref{lem:relative} with $w=1+\abs u$, since
+$\sigma\ge c_\sigma(1+\abs u)$ for some $c_\sigma>0$ when $a,b>0$, and
+$\sigma(u)/(1+\abs u)\to(a\theta_1^{2}+b\theta_2^{2})^{1/2}$ along rays.
+\qed
+
 \paragraph{Reproducibility.}
 \Cref{tab:infoloss,tab:fixedscore} are produced by
-\texttt{test\_bed/theory/misspecification.py}; \Cref{tab:plateau} and
-\Cref{fig:plateau} by \texttt{test\_bed/theory/saturation.py}, with
+\path{test_bed/theory/misspecification.py}; \Cref{tab:plateau} and
+\Cref{fig:plateau} by \path{test_bed/theory/saturation.py}, with
 numerical checks of the auxiliary results in
-\texttt{test\_bed/theory/check\_lemmas.py}; the experiments of
+\path{test_bed/theory/check_lemmas.py}; the experiments of
 \Cref{ssec:banksweep,ssec:amplification,ssec:logtail,ssec:energytraining,ssec:realheavy}
-by \texttt{test\_bed/analysis/tail\_sweep.py} and
-\texttt{test\_bed/analysis/amplification\_check.py}; and the generated tables
-and figures by \texttt{test\_bed/analysis/paper\_assets.py}.
+by \path{test_bed/analysis/tail_sweep.py} and
+\path{test_bed/analysis/amplification_check.py}; the experiment of
+\Cref{ssec:garch} and \Cref{fig:garch,tab:garch} by
+\path{test_bed/analysis/garch_tail.py}; the numerical checks quoted in
+\Cref{sec:universal} by \path{checks/noncompact_checks.py} in
+\path{notes/score_tails}; and the generated
+tables and figures by \path{test_bed/analysis/paper_assets.py}.
 
 % ===========================================================================
 \begin{thebibliography}{99}
@@ -3284,6 +4377,70 @@ R.~B. Arellano-Valle, J.~E. Contreras-Reyes, and M.~G. Genton.
 \newblock Shannon entropy and mutual information for multivariate
  skew-elliptical distributions.
 \newblock \emph{Scandinavian Journal of Statistics}, 40(1):42--62, 2013.
+
+\bibitem{birkhoff1957extensions}
+G.~Birkhoff.
+\newblock Extensions of Jentzsch's theorem.
+\newblock \emph{Transactions of the American Mathematical Society},
+ 85(1):219--227, 1957.
+
+\bibitem{leshno1993multilayer}
+M.~Leshno, V.~Ya. Lin, A.~Pinkus, and S.~Schocken.
+\newblock Multilayer feedforward networks with a nonpolynomial activation
+ function can approximate any function.
+\newblock \emph{Neural Networks}, 6(6):861--867, 1993.
+
+\bibitem{cuchiero2023global}
+C.~Cuchiero, P.~Schmocker, and J.~Teichmann.
+\newblock Global universal approximation of functional input maps on weighted
+ spaces.
+\newblock \emph{arXiv preprint arXiv:2306.03303}, 2023.
+
+\bibitem{bingham1987regular}
+N.~H. Bingham, C.~M. Goldie, and J.~L. Teugels.
+\newblock \emph{Regular Variation}.
+\newblock Cambridge University Press, 1987.
+
+\bibitem{breiman1965some}
+L.~Breiman.
+\newblock On some limit theorems similar to the arc-sin law.
+\newblock \emph{Theory of Probability and Its Applications}, 10(2):323--331,
+ 1965.
+
+\bibitem{kesten1973random}
+H.~Kesten.
+\newblock Random difference equations and renewal theory for products of
+ random matrices.
+\newblock \emph{Acta Mathematica}, 131:207--248, 1973.
+
+\bibitem{goldie1991implicit}
+C.~M. Goldie.
+\newblock Implicit renewal theory and tails of solutions of random equations.
+\newblock \emph{The Annals of Applied Probability}, 1(1):126--166, 1991.
+
+\bibitem{mikosch2000limit}
+T.~Mikosch and C.~St\u{a}ric\u{a}.
+\newblock Limit theory for the sample autocorrelations and extremes of a
+ GARCH(1,1) process.
+\newblock \emph{The Annals of Statistics}, 28(5):1427--1451, 2000.
+
+\bibitem{basrak2002regular}
+B.~Basrak, R.~A. Davis, and T.~Mikosch.
+\newblock Regular variation of GARCH processes.
+\newblock \emph{Stochastic Processes and their Applications}, 99(1):95--115,
+ 2002.
+
+\bibitem{bollerslev1987conditionally}
+T.~Bollerslev.
+\newblock A conditionally heteroskedastic time series model for speculative
+ prices and rates of return.
+\newblock \emph{The Review of Economics and Statistics}, 69(3):542--547, 1987.
+
+\bibitem{hill1975simple}
+B.~M. Hill.
+\newblock A simple general approach to inference about the tail of a
+ distribution.
+\newblock \emph{The Annals of Statistics}, 3(5):1163--1174, 1975.
 
 \end{thebibliography}
 
