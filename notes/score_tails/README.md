@@ -8,7 +8,8 @@ matter: the loss, the divergence, or the score.
 | file | what it is |
 |---|---|
 | `main.tex`, `main.pdf` | Paper-style rewrite, in the style of Baptista–Stuart–Tran and Stuart–Wolf. Theory first, then experiments, with proofs in the appendix. |
-| `noncompact_extension.md` | Progress on the non-compact extension theorem: Hilbert-metric universality, the local-in-past and global location–scale results, and the log rate for GARCH and stochastic volatility. |
+| `noncompact_extension.md` | Working notes on the non-compact extension theorem: Hilbert-metric universality, the local-in-past and global location–scale results, and the log rate for GARCH and stochastic volatility. Now Section 5 of `main.tex`. |
+| `figs/garch_tail.pdf` | Figure of the GARCH experiment (Section 6.9), made by `test_bed/analysis/garch_tail.py`. |
 | `checks/noncompact_checks.py` | Numerical checks for `noncompact_extension.md` (about 10 s). |
 | `original_note.pdf` | The original note, *"For flexible encoders, neither the contrastive loss nor the divergence matters; the score matters only through its tails"*. |
 
@@ -67,7 +68,26 @@ Rebuild the PDF with `pdflatex main.tex` (run it twice).
 - **Prop 4.4.** Bounded scores have a price: they can be *exact* only when r is
   bounded. They can still approximate in KL.
 
-### Experiments (Sec. 5)
+### Half 3: universal approximation with the right tail (Sec. 5)
+
+- **Metric.** Hilbert projective metric d_H = oscillation of s − log r. It
+  bounds the over-forecast factor of every event by e^{±d_H}, and also KL, the
+  energy distance and the bank ESS.
+- **Thm 5.6 (local in the past).** −β log(1+|v|) + ⟨f(u), g(v/(1+|v|))⟩ is
+  d_H-universal on compact sets of pasts **iff** log r is tail-regular with β
+  represented exactly. Truncation (Stuart–Wolf) works for KL but never for
+  the log term.
+- **Prop 5.8 (mass balance).** Bounded pasts force β = 0 on a set of pasts
+  of positive probability; the lightening of the tail needs unbounded pasts.
+- **Thm 5.15 (global).** Sums of Student-t kernels are d_H-universal on all of
+  ℝ^{d_u} × ℝ^{d_v} for location–scale data, so all four losses are controlled.
+- **Prop 5.17 / Cor 5.18.** Location–scale data have β = (n − α)_+; every
+  GARCH(1,1)-t has β = n − α > 0 (1.71 for a typical parameter set).
+- **Experiment (Sec. 6.9).** On GARCH-t, saturating scores over-forecast like
+  t^{1.7}. InfoNCE with a free future residual does **not** learn β; tying the
+  future-only part to a Hill-tailed marginal does.
+
+### Experiments (Sec. 6)
 
 - **Loss variants.** With linear encoders the loss and the score both matter.
   With MLPs the gap between loss variants shrinks (bent GP: 14.8 → 5.3).

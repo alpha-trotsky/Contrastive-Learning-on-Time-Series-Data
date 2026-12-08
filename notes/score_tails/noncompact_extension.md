@@ -5,6 +5,18 @@ Lem 4.14, Cor 4.15, Prop 4.16 and Rem 4.19 refer to `main.pdf`. Numerical checks
 `checks/noncompact_checks.py`. Run it with `python3 notes/score_tails/checks/noncompact_checks.py`; it takes
 about 10 seconds.
 
+**Status (December 2026).** The results below are now Section 5 of `main.tex` ("Universal Approximation
+with the Right Tail"), with proofs in Appendix A, and the GARCH experiment is Section 6.9 there
+(`test_bed/analysis/garch_tail.py`). Two items changed since this note was first written:
+
+- **Gap 1 is closed.** A density version of Breiman's lemma (§8 below, now in `main.tex` as
+  Lem 5.16) proves condition (M) for GARCH(1,1)-$t$ from the distributional Kesten–Goldie tail of the
+  volatility. The GARCH corollary is therefore proved modulo Kesten–Goldie only.
+- **Training does not find the right tail by itself.** On simulated GARCH-$t$, InfoNCE with a free
+  future-only residual learns a decay rate far from the truth ($\approx5.8$ for the kernel family against
+  $1.71$, $0.42\pm0.34$ for the log-tail family), because the loss sees the tail only through its mass
+  (Prop 3.5). Tying the future-only part to a pre-fitted marginal with a Hill tail recovers it. See §10.
+
 Each result is tagged with how far it has been checked:
 
 - **[proved]**: complete proof below.
@@ -582,6 +594,32 @@ the past carries information about the size of extreme futures. Three special ca
   a future-only term growing like a logarithm. Coercive scores have the right *type*, but by Remark 13 only
   weighted control is possible.
 
+**Lemma (density version of Breiman's lemma) [proved].** Let $v=\sigma A\varepsilon$ with $A$ invertible,
+$\sigma\ge\sigma_0>0$ independent of $\varepsilon$, and $\varepsilon$ with a continuous, bounded, positive
+density.
+
+1. If $P(\sigma>s)\sim cs^{-\alpha}$ and $|z|^{n+d_v}p_\varepsilon(z)$ is bounded with $n>\alpha$, then
+   uniformly as $t\to\infty$, $\theta'\to\theta$:
+   $$t^{\alpha+d_v}p_v(t\theta')\to\lambda(\theta)=\frac{c\alpha}{|\det A|}\int_0^\infty y^{\alpha+d_v-1}p_\varepsilon(yA^{-1}\theta)\,dy\in(0,\infty).$$
+2. If $E\sigma^n<\infty$ and $|z|^{n+d_v}p_\varepsilon(z)\to h(z/|z|)$ uniformly, then
+   $t^{n+d_v}p_v(t\theta')\to E[\sigma^n]\,h(\hat\theta)\,|A^{-1}\theta|^{-(n+d_v)}/|\det A|$.
+
+*Proof of 1.* Write $t^{\alpha+d_v}p_v(t\theta')=|\det A|^{-1}t^\alpha E[h_{\theta'}(\sigma/t)]$ with
+$h_{\theta'}(x)=x^{-d_v}p_\varepsilon(A^{-1}\theta'/x)$ and split on $\sigma/t$:
+
+- $\sigma/t>M$: at most $M^{-d_v}\|p_\varepsilon\|_\infty t^\alpha P(\sigma>Mt)\to cM^{-d_v-\alpha}\|p_\varepsilon\|_\infty$.
+- $\sigma/t\le1/M$: $h_{\theta'}(x)\le Cx^n$, and Karamata gives
+  $E[\sigma^n1_{\sigma\le s}]\sim\frac{\alpha}{n-\alpha}s^nP(\sigma>s)$, so the part tends to a constant times
+  $M^{\alpha-n}$.
+- $1/M<\sigma/t\le M$: the measures $t^\alpha P(\sigma/t\in\cdot)$ converge weakly to $c\alpha x^{-\alpha-1}dx$
+  on $[1/M,M]$, and $h_{\theta'}\to h_\theta$ uniformly there.
+
+Let $M\to\infty$ and substitute $y=1/x$. Part 2 is dominated convergence with the bound $C\sigma^n$. ∎
+
+With $\sigma_t\ge\sqrt\omega$ and the Kesten–Goldie tail $P(\sigma_t>s)\sim cs^{-\alpha}$, part 1 gives (M)
+for GARCH(1,1)-$t$ with $\gamma=\alpha+1$, and the decay rate $\beta=n-\alpha$ holds in the sense of
+$\mathrm{TR}$, not only for distribution tails.
+
 **Remark 11 (log-normal stochastic volatility is a fourth class) [heuristic + numerics].**
 
 - **Setting.** $h_t=\varphi h_{t-1}+s_\eta\eta_t$ and $v_t=e^{h_t}\varepsilon_t$ with Gaussian $\varepsilon_t$.
@@ -628,8 +666,7 @@ the past carries information about the size of extreme futures. Three special ca
 
 **Gaps that remain.**
 
-1. **(M) for GARCH.** The density-level version of Kesten–Goldie and Breiman is not proved, so (M) is an
-   assumption for GARCH, and $\beta=n-\alpha$ is proved only at the level of distribution tails.
+1. ~~**(M) for GARCH.**~~ Closed by the density Breiman lemma (§8).
 2. **SV with the observed past** is not checked.
 3. **Skewed noise globally in $u$** (Section 7.5) is open.
 4. **ReLU encoders for (E).** Lemma 8 is proved for compactified past encoders only.
@@ -653,3 +690,24 @@ the past carries information about the size of extreme futures. Three special ca
 > the explicit rates of Prop 6. Here $\beta=(n-\alpha)_+$ in location–scale data, so $\beta>0$ for every
 > GARCH(1,1)-$t$ (Prop 10). Bounded pasts force $\beta=0$ on a set of positive probability (Prop 4), so the
 > separation is a phenomenon of unbounded pasts.*
+
+---
+
+## 10. The GARCH experiment: representing the tail versus learning it
+
+`test_bed/analysis/garch_tail.py` trains six scores with one-way InfoNCE on GARCH(1,1)-$t_6$
+($a=0.08$, $b=0.90$, $\omega=0.02$; $\alpha=4.29$, $\beta=1.71$), past $(v_{t-1},\sigma_{t-1})$, three seeds
+with a fresh $2\times10^6$-step series each, and evaluates $\varrho_t$ at the population level against the
+exact marginal. The results and their discussion are in `main.tex`, Section 6.9 (Fig. `garch_tail.pdf`,
+Table `tab:garch`). In short:
+
+- Saturating scores (cosine, $\tanh$) over-forecast extremes with a slope close to $t^{1.71}$; $L^2$
+  under-forecasts by many orders of magnitude.
+- With a free future-only residual, neither the log-tail family nor the Student-$t$ kernels learn the decay
+  rate. All scores reach a KL of order $10^{-4}$, so the loss cannot tell them apart (Prop 3.5).
+- Diagnostics that did not help: 8192 extra marginal negatives per step; a ten times larger learning rate
+  for the scalar tail parameters.
+- Tying the future-only part to a pre-fitted marginal (KDE in the bulk, Pareto tail with the Hill index at
+  $k=\sqrt N$) recovers the decay rate to within the error of the Hill estimate, and keeps $\varrho_t$ near
+  1 out to $t=50$.
+
