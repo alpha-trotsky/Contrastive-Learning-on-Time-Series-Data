@@ -8,6 +8,8 @@ matter: the loss, the divergence, or the score.
 | file | what it is |
 |---|---|
 | `main.tex`, `main.pdf` | Paper-style rewrite, in the style of Baptista–Stuart–Tran and Stuart–Wolf. Theory first, then experiments, with proofs in the appendix. |
+| `noncompact_extension.md` | Progress on the non-compact extension theorem: Hilbert-metric universality, the local-in-past and global location–scale results, and the log rate for GARCH and stochastic volatility. |
+| `checks/noncompact_checks.py` | Numerical checks for `noncompact_extension.md` (about 10 s). |
 | `original_note.pdf` | The original note, *"For flexible encoders, neither the contrastive loss nor the divergence matters; the score matters only through its tails"*. |
 
 Rebuild the PDF with `pdflatex main.tex` (run it twice).
